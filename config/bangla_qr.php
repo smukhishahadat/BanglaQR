@@ -1,0 +1,48 @@
+<?php
+
+return [
+    /*
+     | Globally Unique Identifier placed in the Merchant Account Information
+     | template of every QR payload. Replace with the identifier assigned to
+     | your institution by the Bangla QR scheme / national switch.
+     */
+    'gui' => env('BQR_GUI', 'BD.BANGLAQR'),
+
+    // EMVCo merchant account template tag (26-51 are available for schemes).
+    'account_tag' => env('BQR_ACCOUNT_TAG', '26'),
+
+    // Shared secret used to verify HMAC-SHA256 signatures on PSP / switch callbacks.
+    'psp_secret' => env('BQR_PSP_SECRET'),
+
+    // Lets admins post demo payments from the back office. Turn off in production.
+    'allow_simulation' => (bool) env('BQR_ALLOW_SIMULATION', true),
+
+    'default_mdr' => 1.50,
+
+    'currency_numeric' => '050', // BDT (ISO 4217)
+    'country' => 'BD',
+
+    'channels' => [
+        'bkash' => 'bKash',
+        'nagad' => 'Nagad',
+        'rocket' => 'Rocket',
+        'upay' => 'Upay',
+        'bank_app' => 'Bank app',
+        'card' => 'Card',
+    ],
+
+    // Merchant Category Codes commonly seen in Bangladesh retail.
+    'mcc' => [
+        '5411' => 'Grocery & supermarkets',
+        '5812' => 'Restaurants',
+        '5814' => 'Fast food',
+        '5651' => 'Clothing',
+        '5732' => 'Electronics',
+        '5912' => 'Pharmacies',
+        '5942' => 'Book stores',
+        '4814' => 'Telecom services',
+        '8211' => 'Schools',
+        '8299' => 'Education & training',
+        '5999' => 'Other retail',
+    ],
+];
