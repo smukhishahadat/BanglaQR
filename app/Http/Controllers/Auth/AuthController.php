@@ -54,10 +54,6 @@ class AuthController extends Controller
             'nid_no' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:60'],
-            'bank_name' => ['nullable', 'string', 'max:80'],
-            'bank_branch' => ['nullable', 'string', 'max:80'],
-            'bank_account_name' => ['nullable', 'string', 'max:120'],
-            'bank_account_no' => ['nullable', 'string', 'max:40'],
         ]);
 
         $user = DB::transaction(function () use ($data) {
@@ -69,7 +65,7 @@ class AuthController extends Controller
                 'role' => User::CUSTOMER,
             ]);
 
-            $user->merchant()->create([
+            $merchant = $user->merchant()->create([
                 'business_name' => $data['business_name'],
                 'business_type' => config('bangla_qr.mcc')[$data['mcc']],
                 'mcc' => $data['mcc'],
@@ -78,13 +74,12 @@ class AuthController extends Controller
                 'phone' => $data['phone'],
                 'address' => $data['address'] ?? null,
                 'city' => $data['city'],
-                'bank_name' => $data['bank_name'] ?? null,
-                'bank_branch' => $data['bank_branch'] ?? null,
-                'bank_account_name' => $data['bank_account_name'] ?? $data['business_name'],
-                'bank_account_no' => $data['bank_account_no'] ?? null,
+                'bank_account_name' => $data['business_name'],
                 'status' => Merchant::PENDING,
                 'mdr_percent' => config('bangla_qr.default_mdr'),
             ]);
+
+            $merchant->logEvent('submitted', 'Application submitted online.', $user);
 
             return $user;
         });

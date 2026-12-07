@@ -45,4 +45,17 @@ return [
         '8299' => 'Education & training',
         '5999' => 'Other retail',
     ],
+
+    // Merchant onboarding workflow (manager panel).
+    'onboarding' => [
+        'sla_hours' => 48,   // open applications older than this are flagged overdue
+        'mdr_min' => 0.50,   // MDR range a manager may grant on approval
+        'mdr_max' => 3.00,
+        'kyc' => [
+            'trade_license' => 'Trade licence verified with the issuing authority',
+            'nid' => 'Owner NID verified',
+            'bank_account' => 'Settlement bank account verified',
+            'address' => 'Business address / premises verified',
+        ],
+    ],
 ];

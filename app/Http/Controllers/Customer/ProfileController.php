@@ -42,6 +42,13 @@ class ProfileController extends CustomerController
             'phone' => $data['phone'],
         ] + collect($data)->except(['name', 'phone', 'business_name', 'mcc'])->all());
 
+        if ($merchant->status === 'info_requested') {
+            $merchant->update(['status' => 'pending', 'kyc_checks' => null]);
+            $merchant->logEvent('resubmitted', 'Merchant updated their details and resubmitted.', $request->user());
+
+            return back()->with('status', 'Thanks. Your application is back in the review queue.');
+        }
+
         return back()->with('status', 'Profile saved. Existing QR codes keep their original details; create new ones to reflect changes.');
     }
 }

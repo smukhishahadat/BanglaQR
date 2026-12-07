@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -13,6 +14,7 @@ class User extends Authenticatable
 
     public const ADMIN = 'admin';
     public const STAFF = 'staff';
+    public const MANAGER = 'manager';
     public const CUSTOMER = 'customer';
 
     protected $fillable = ['name', 'email', 'phone', 'password', 'role', 'is_active'];
@@ -31,6 +33,11 @@ class User extends Authenticatable
     public function merchant(): HasOne
     {
         return $this->hasOne(Merchant::class);
+    }
+
+    public function assignedMerchants(): HasMany
+    {
+        return $this->hasMany(Merchant::class, 'assigned_to');
     }
 
     public function isAdmin(): bool

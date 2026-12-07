@@ -4,10 +4,11 @@
     $nav = match ($role) {
         'admin' => [['dashboard', 'Dashboard', 'dashboard'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['staff.*', 'Staff', 'staff.index']],
         'staff' => [['dashboard', 'Dashboard', 'dashboard'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index']],
+        'manager' => [['dashboard', 'Dashboard', 'dashboard'], ['applications.*', 'Applications', 'applications.index']],
         default => [['dashboard', 'Dashboard', 'dashboard'], ['qr.*', 'QR codes', 'qr.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['profile.*', 'Business profile', 'profile.edit']],
     };
     $pending = $role !== 'customer' ? \App\Models\Merchant::where('status', 'pending')->count() : 0;
-    $panelName = ['admin' => 'Administration', 'staff' => 'Operations', 'customer' => 'Merchant portal'][$role];
+    $panelName = ['admin' => 'Administration', 'staff' => 'Operations', 'manager' => 'Onboarding', 'customer' => 'Merchant portal'][$role];
 @endphp
 <!doctype html>
 <html lang="en">
@@ -30,7 +31,7 @@
             @foreach ($nav as [$pattern, $label, $route])
                 <a href="{{ route($role.'.'.$route) }}" class="{{ request()->routeIs($role.'.'.$pattern) ? 'on' : '' }}">
                     {{ $label }}
-                    @if ($route === 'merchants.index' && $pending) <span class="n">{{ $pending }}</span> @endif
+                    @if (in_array($route, ['merchants.index', 'applications.index']) && $pending) <span class="n">{{ $pending }}</span> @endif
                 </a>
             @endforeach
         </nav>

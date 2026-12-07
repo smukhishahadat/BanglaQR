@@ -1,2 +1,2 @@
 @props(['status'])
-<span class="badge b-{{ $status }}">{{ ucfirst($status) }}</span>
+<span class="badge b-{{ $status }}">{{ ucfirst(str_replace('_', ' ', $status)) }}</span>

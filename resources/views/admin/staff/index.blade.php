@@ -1,16 +1,16 @@
 @extends('layouts.app')
 @section('title', 'Staff')
 @section('content')
-<div class="head"><div><h1>Staff</h1><p>Operations team members who review merchants and process settlements.</p></div>
+<div class="head"><div><h1>Staff</h1><p>Operations staff and onboarding managers.</p></div>
     <a class="btn" href="{{ route('admin.staff.create') }}">Add staff member</a></div>
 <div class="card">
     <div class="tw">
     <table>
-        <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Added</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Phone</th><th>Status</th><th>Added</th><th></th></tr></thead>
         <tbody>
         @forelse ($staff as $u)
             <tr>
-                <td><b>{{ $u->name }}</b></td><td>{{ $u->email }}</td><td>{{ $u->phone ?: '—' }}</td>
+                <td><b>{{ $u->name }}</b></td><td>{{ $u->role === 'manager' ? 'Onboarding manager' : 'Staff' }}</td><td>{{ $u->email }}</td><td>{{ $u->phone ?: '—' }}</td>
                 <td><x-badge :status="$u->is_active ? 'active' : 'disabled'" /></td>
                 <td class="small">{{ $u->created_at->format('d M Y') }}</td>
                 <td class="right">
@@ -19,7 +19,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="6" class="empty">No staff accounts yet.</td></tr>
+            <tr><td colspan="7" class="empty">No staff accounts yet.</td></tr>
         @endforelse
         </tbody>
     </table>

@@ -87,5 +87,7 @@ class DatabaseSeeder extends Seeder
             'status' => Settlement::PAID, 'bank_reference' => 'EFT-'.random_int(100000, 999999),
             'paid_at' => now()->subDay(), 'processed_by' => $admin->id,
         ]);
+
+        $this->call(OnboardingDemoSeeder::class);
     }
 }

@@ -4,7 +4,7 @@
 <div class="head"><div><h1>Merchants</h1><p>Onboarding queue and active acquiring accounts.</p></div></div>
 
 <div class="row" style="margin-bottom:14px">
-    @foreach ([null => 'All', 'pending' => 'Pending', 'approved' => 'Approved', 'suspended' => 'Suspended', 'rejected' => 'Rejected'] as $key => $label)
+    @foreach ([null => 'All', 'pending' => 'Pending', 'info_requested' => 'Info requested', 'approved' => 'Approved', 'suspended' => 'Suspended', 'rejected' => 'Rejected'] as $key => $label)
         <a class="btn sm {{ ($status ?? null) == $key ? '' : 'ghost' }}" href="{{ route($role.'.merchants.index', array_filter(['status' => $key, 'q' => request('q')])) }}">
             {{ $label }} @if ($key) ({{ $counts[$key] ?? 0 }}) @endif
         </a>
@@ -14,6 +14,7 @@
 <div class="card">
     <form class="filters" method="get">
         @if ($status) <input type="hidden" name="status" value="{{ $status }}"> @endif
+        <div><label for="assigned">Assignment</label><select id="assigned" name="assigned"><option value="">Everyone</option><option value="me" @selected(request('assigned') === 'me')>Assigned to me</option></select></div>
         <div class="q"><label for="q">Search</label><input id="q" name="q" value="{{ request('q') }}" placeholder="Name, merchant code, phone, licence"></div>
         <button class="btn">Search</button>
     </form>

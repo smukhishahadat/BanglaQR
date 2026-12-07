@@ -17,8 +17,8 @@ class MerchantController extends Controller
 {
     /** action => [allowed current statuses, new status, admin only] */
     private const TRANSITIONS = [
-        'approve' => [[Merchant::PENDING], Merchant::APPROVED, false],
-        'reject' => [[Merchant::PENDING], Merchant::REJECTED, false],
+        'approve' => [Merchant::OPEN, Merchant::APPROVED, false],
+        'reject' => [Merchant::OPEN, Merchant::REJECTED, false],
         'suspend' => [[Merchant::APPROVED], Merchant::SUSPENDED, true],
         'reactivate' => [[Merchant::SUSPENDED], Merchant::APPROVED, true],
     ];
@@ -30,6 +30,7 @@ class MerchantController extends Controller
         $merchants = Merchant::with('user')
             ->search($request->query('q'))
             ->when($status, fn ($q) => $q->where('status', $status))
+            ->when($request->query('assigned') === 'me', fn ($q) => $q->where('assigned_to', $request->user()->id))
             ->latest()
             ->paginate(15)
             ->withQueryString();
@@ -83,6 +84,8 @@ class MerchantController extends Controller
             'reviewed_at' => now(),
             'review_note' => $data['note'] ?? null,
         ]);
+
+        $merchant->logEvent($to, $data['note'] ?? null, $request->user());
 
         return back()->with('status', "Merchant {$merchant->business_name} is now {$to}.");
     }

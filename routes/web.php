@@ -7,6 +7,7 @@ use App\Http\Controllers\Backoffice\MerchantController;
 use App\Http\Controllers\Backoffice\SettlementController;
 use App\Http\Controllers\Backoffice\TransactionController;
 use App\Http\Controllers\Customer;
+use App\Http\Controllers\Manager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +53,18 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 });
 
 Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group($backoffice);
+
+Route::middleware(['auth', 'role:manager'])->prefix('manager')->name('manager.')->group(function () {
+    Route::get('/', [Manager\DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('applications', [Manager\ApplicationController::class, 'index'])->name('applications.index');
+    Route::post('applications/assign', [Manager\ApplicationController::class, 'assign'])->name('applications.assign');
+    Route::get('applications/{merchant}', [Manager\ApplicationController::class, 'show'])->name('applications.show');
+    Route::post('applications/{merchant}/assign', [Manager\ApplicationController::class, 'assignOne'])->name('applications.assign-one');
+    Route::post('applications/{merchant}/kyc', [Manager\ApplicationController::class, 'kyc'])->name('applications.kyc');
+    Route::post('applications/{merchant}/note', [Manager\ApplicationController::class, 'note'])->name('applications.note');
+    Route::post('applications/{merchant}/decide', [Manager\ApplicationController::class, 'decide'])->name('applications.decide');
+});
 
 Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer.')->group(function () {
     Route::get('/', [Customer\DashboardController::class, 'index'])->name('dashboard');
