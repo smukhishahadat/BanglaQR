@@ -3,10 +3,10 @@
 @section('content')
 <div class="head"><div><h1>Settlements</h1><p>Batches of successful transactions, paid out net of MDR.</p></div></div>
 
-@if ($role === 'admin')
+@if (in_array($role, ['admin', 'officer']))
 <div class="card">
     <h2>Generate settlement batches</h2>
-    <form method="post" action="{{ route('admin.settlements.generate') }}" class="filters">
+    <form method="post" action="{{ route($role.'.settlements.generate') }}" class="filters">
         @csrf
         <div><label for="until">Settle transactions up to</label><input id="until" type="date" name="until" max="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" required></div>
         <div class="q"><label for="merchant_id">Merchant</label>

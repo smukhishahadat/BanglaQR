@@ -52,6 +52,7 @@ class Transaction extends Model
         return $q
             ->when($f['status'] ?? null, fn ($w, $v) => $w->where('status', $v))
             ->when($f['channel'] ?? null, fn ($w, $v) => $w->where('channel', $v))
+            ->when($f['min'] ?? null, fn ($w, $v) => $w->where('amount', '>=', $v))
             ->when($f['from'] ?? null, fn ($w, $v) => $w->where('paid_at', '>=', $v.' 00:00:00'))
             ->when($f['to'] ?? null, fn ($w, $v) => $w->where('paid_at', '<=', $v.' 23:59:59'))
             ->when($f['q'] ?? null, fn ($w, $v) => $w->where(fn ($x) => $x

@@ -89,5 +89,6 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $this->call(OnboardingDemoSeeder::class);
+        $this->call(AcquiringDemoSeeder::class);
     }
 }

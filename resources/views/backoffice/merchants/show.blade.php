@@ -49,15 +49,8 @@
     </div>
 </div>
 
-@php
-    $actions = collect([
-        'approve' => ['Approve', $merchant->status === 'pending', false, ''],
-        'reject' => ['Reject', $merchant->status === 'pending', false, 'danger'],
-        'suspend' => ['Suspend', $merchant->status === 'approved', true, 'danger'],
-        'reactivate' => ['Reactivate', $merchant->status === 'suspended', true, ''],
-    ])->filter(fn ($a) => $a[1] && (! $a[2] || $isAdmin));
-@endphp
-@if ($actions->isNotEmpty())
+@php $labels = ['approve' => ['Approve', ''], 'reject' => ['Reject', 'danger'], 'suspend' => ['Suspend', 'danger'], 'reactivate' => ['Reactivate', '']]; @endphp
+@if (count($actions))
 <div class="card">
     <h2>Decision</h2>
     <form method="post" action="{{ route($role.'.merchants.review', $merchant) }}">
@@ -65,8 +58,8 @@
         <div class="f"><label for="note">Note <span class="muted" style="font-weight:400">(required to reject or suspend; shown to the merchant)</span></label>
             <textarea id="note" name="note" rows="2" maxlength="500">{{ old('note') }}</textarea></div>
         <div class="row">
-            @foreach ($actions as $key => $a)
-                <button class="btn {{ $a[3] }}" name="action" value="{{ $key }}">{{ $a[0] }}</button>
+            @foreach ($actions as $key)
+                <button class="btn {{ $labels[$key][1] }}" name="action" value="{{ $key }}">{{ $labels[$key][0] }}</button>
             @endforeach
         </div>
     </form>

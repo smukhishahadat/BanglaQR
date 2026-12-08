@@ -12,6 +12,7 @@
         <div><label for="channel">Channel</label><select id="channel" name="channel"><option value="">All</option>@foreach (config('bangla_qr.channels') as $k => $v)<option value="{{ $k }}" @selected(request('channel') === $k)>{{ $v }}</option>@endforeach</select></div>
         <div><label for="from">From</label><input id="from" type="date" name="from" value="{{ request('from') }}"></div>
         <div><label for="to">To</label><input id="to" type="date" name="to" value="{{ request('to') }}"></div>
+        <div><label for="min">Min amount (৳)</label><input id="min" type="number" min="0" step="1" name="min" value="{{ request('min') }}"></div>
         <button class="btn">Filter</button>
     </form>
     @include('backoffice.partials.transactions-table')

@@ -8,6 +8,7 @@ use App\Http\Controllers\Backoffice\SettlementController;
 use App\Http\Controllers\Backoffice\TransactionController;
 use App\Http\Controllers\Customer;
 use App\Http\Controllers\Manager;
+use App\Http\Controllers\Officer;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -22,12 +23,10 @@ Route::middleware('guest')->group(function () {
 Route::post('logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 /*
-| Back-office routes shared by the admin and staff panels
-| (named admin.* and staff.*, URLs /admin/... and /staff/...).
+| Back-office routes shared by the admin, staff and officer panels
+| (named admin.*, staff.*, officer.*; URLs /admin/..., /staff/..., /officer/...).
 */
 $backoffice = function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-
     Route::get('merchants', [MerchantController::class, 'index'])->name('merchants.index');
     Route::get('merchants/{merchant}', [MerchantController::class, 'show'])->name('merchants.show');
     Route::post('merchants/{merchant}/review', [MerchantController::class, 'review'])->name('merchants.review');
@@ -40,6 +39,7 @@ $backoffice = function () {
 };
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () use ($backoffice) {
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     $backoffice();
 
     Route::patch('merchants/{merchant}/mdr', [MerchantController::class, 'updateMdr'])->name('merchants.mdr');
@@ -52,7 +52,18 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('staff/{user}/toggle', [StaffController::class, 'toggle'])->name('staff.toggle');
 });
 
-Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group($backoffice);
+Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () use ($backoffice) {
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    $backoffice();
+});
+
+Route::middleware(['auth', 'role:officer'])->prefix('officer')->name('officer.')->group(function () use ($backoffice) {
+    Route::get('/', [Officer\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('exceptions', [Officer\ExceptionController::class, 'index'])->name('exceptions.index');
+    $backoffice();
+
+    Route::post('settlements/generate', [SettlementController::class, 'generate'])->name('settlements.generate');
+});
 
 Route::middleware(['auth', 'role:manager'])->prefix('manager')->name('manager.')->group(function () {
     Route::get('/', [Manager\DashboardController::class, 'index'])->name('dashboard');

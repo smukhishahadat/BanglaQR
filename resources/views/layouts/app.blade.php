@@ -4,11 +4,12 @@
     $nav = match ($role) {
         'admin' => [['dashboard', 'Dashboard', 'dashboard'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['staff.*', 'Staff', 'staff.index']],
         'staff' => [['dashboard', 'Dashboard', 'dashboard'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index']],
+        'officer' => [['dashboard', 'Dashboard', 'dashboard'], ['exceptions.*', 'Exceptions', 'exceptions.index'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index']],
         'manager' => [['dashboard', 'Dashboard', 'dashboard'], ['applications.*', 'Applications', 'applications.index']],
         default => [['dashboard', 'Dashboard', 'dashboard'], ['qr.*', 'QR codes', 'qr.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['profile.*', 'Business profile', 'profile.edit']],
     };
-    $pending = $role !== 'customer' ? \App\Models\Merchant::where('status', 'pending')->count() : 0;
-    $panelName = ['admin' => 'Administration', 'staff' => 'Operations', 'manager' => 'Onboarding', 'customer' => 'Merchant portal'][$role];
+    $pending = in_array($role, ['admin', 'staff']) ? \App\Models\Merchant::where('status', 'pending')->count() : 0;
+    $panelName = ['admin' => 'Administration', 'staff' => 'Operations', 'manager' => 'Onboarding', 'officer' => 'Acquiring operations', 'customer' => 'Merchant portal'][$role];
 @endphp
 <!doctype html>
 <html lang="en">

@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TransactionController extends Controller
 {
-    private const FILTERS = ['q', 'status', 'channel', 'from', 'to'];
+    private const FILTERS = ['q', 'status', 'channel', 'from', 'to', 'min'];
 
     public function index(Request $request): View
     {

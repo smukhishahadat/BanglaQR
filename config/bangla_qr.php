@@ -19,6 +19,13 @@ return [
 
     'default_mdr' => 1.50,
 
+    // Acquirer Officer exception thresholds.
+    'risk' => [
+        'failure_rate_pct' => 30,   // flag merchants whose failed share is at or above this
+        'min_attempts' => 5,        // ...once they have at least this many attempts in the window
+        'high_value' => 50000,      // flag single successful payments at or above this (BDT)
+    ],
+
     'currency_numeric' => '050', // BDT (ISO 4217)
     'country' => 'BD',
 

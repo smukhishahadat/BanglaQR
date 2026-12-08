@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backoffice;
 use App\Http\Controllers\Controller;
 use App\Models\Merchant;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Services\PaymentService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -15,12 +16,12 @@ use Illuminate\View\View;
 
 class MerchantController extends Controller
 {
-    /** action => [allowed current statuses, new status, admin only] */
+    /** action => [allowed current statuses, new status, roles allowed to do it] */
     private const TRANSITIONS = [
-        'approve' => [Merchant::OPEN, Merchant::APPROVED, false],
-        'reject' => [Merchant::OPEN, Merchant::REJECTED, false],
-        'suspend' => [[Merchant::APPROVED], Merchant::SUSPENDED, true],
-        'reactivate' => [[Merchant::SUSPENDED], Merchant::APPROVED, true],
+        'approve' => [Merchant::OPEN, Merchant::APPROVED, [User::ADMIN, User::STAFF]],
+        'reject' => [Merchant::OPEN, Merchant::REJECTED, [User::ADMIN, User::STAFF]],
+        'suspend' => [[Merchant::APPROVED], Merchant::SUSPENDED, [User::ADMIN, User::OFFICER]],
+        'reactivate' => [[Merchant::SUSPENDED], Merchant::APPROVED, [User::ADMIN, User::OFFICER]],
     ];
 
     public function index(Request $request): View
@@ -42,7 +43,7 @@ class MerchantController extends Controller
         ]);
     }
 
-    public function show(Merchant $merchant): View
+    public function show(Request $request, Merchant $merchant): View
     {
         $merchant->load(['user', 'reviewer']);
 
@@ -55,6 +56,7 @@ class MerchantController extends Controller
             ],
             'qrCodes' => $merchant->qrCodes()->latest()->take(10)->get(),
             'transactions' => $merchant->transactions()->latest('paid_at')->take(10)->get(),
+            'actions' => $this->actionsFor($request->user(), $merchant),
             'canSimulate' => config('bangla_qr.allow_simulation') && $merchant->isApproved(),
         ]);
     }
@@ -66,9 +68,9 @@ class MerchantController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        [$from, $to, $adminOnly] = self::TRANSITIONS[$data['action']];
+        [$from, $to, $roles] = self::TRANSITIONS[$data['action']];
 
-        abort_if($adminOnly && ! $request->user()->isAdmin(), 403, 'Only an administrator can do this.');
+        abort_unless(in_array($request->user()->role, $roles, true), 403, 'Your role cannot do this.');
 
         if (! in_array($merchant->status, $from, true)) {
             return back()->withErrors(['action' => "Cannot {$data['action']} a merchant that is {$merchant->status}."]);
@@ -129,5 +131,13 @@ class MerchantController extends Controller
         }
 
         return back()->with('status', 'Simulated payment recorded.');
+    }
+
+    /** @return list<string> review actions this user may take on this merchant right now */
+    private function actionsFor(User $user, Merchant $merchant): array
+    {
+        return collect(self::TRANSITIONS)
+            ->filter(fn ($t) => in_array($merchant->status, $t[0], true) && in_array($user->role, $t[2], true))
+            ->keys()->all();
     }
 }

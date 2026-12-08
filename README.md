@@ -1,59 +1,132 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Bangla QR Merchant Acquiring (Laravel 12)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+An acquirer-side back office and merchant portal for Bangla QR payments: onboard merchants, issue
+static and dynamic EMVCo-style QR codes, ingest payment notifications from your PSP / switch,
+calculate MDR, and settle merchants to their bank accounts.
 
-## About Laravel
+## Panels
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Panel | URL | Who | What they do |
+|---|---|---|---|
+| Admin | `/admin` | Administrators | Everything staff can do, plus: set merchant MDR, suspend / reactivate, manage staff accounts, generate settlement batches, post demo payments |
+| Staff | `/staff` | Operations team | Review and approve / reject applications, browse and export transactions, mark settlements paid |
+| Onboarding manager | `/manager` | Onboarding managers | Run the application pipeline: SLA-aware queue, bulk or single assignment to staff reviewers, KYC checklist, request more information from the merchant, approve with an MDR (within a configured range) or reject with a reason, full audit timeline, team workload and approval metrics |
+| Acquirer officer | `/officer` | Acquiring operations | Exception monitoring (failure-rate spikes, high-value payments, 7/14/30-day windows), suspend / reactivate merchants, generate settlement batches and record payouts, transaction search with minimum-amount filter and CSV export |
+| Customer | `/customer` | Merchants | Business and bank profile, create / print / download QR codes, transactions, settlement statements |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Merchants self-register at `/register`; the application waits as **pending** until staff or an admin approves it.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Install
 
-## Learning Laravel
+Requires PHP 8.2+, Composer, and the `sqlite3`, `mbstring`, `xmlwriter` extensions.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+macOS / Linux:
+```bash
+./install.sh bangla-qr
+cd bangla-qr && php artisan serve
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Windows PowerShell (no `&&`; run the commands one per line):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 bangla-qr
+cd bangla-qr
+php artisan serve
+```
+On Windows, enable `pdo_sqlite`, `sqlite3`, `mbstring`, `fileinfo` and `xmlwriter` in `php.ini` first.
 
-## Laravel Sponsors
+`install.sh` runs `composer create-project laravel/laravel ^12.0`, copies `overlay/` on top
+(it replaces `bootstrap/app.php`, `app/Models/User.php` and `AppServiceProvider.php`),
+installs `bacon/bacon-qr-code`, appends the `BQR_*` settings to `.env`, migrates, seeds and runs the tests.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+Demo logins (password `password`): `admin@bangla-qr.test`, `staff@bangla-qr.test`, `manager@bangla-qr.test`,
+`officer@bangla-qr.test`, `merchant@bangla-qr.test` (also `spice@…` approved, `books@…` pending).
 
-### Premium Partners
+## Onboarding workflow
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+`pending` -> (manager requests info) `info_requested` -> merchant edits their profile and saves -> back to `pending` (KYC checks reset)
+-> `approved` or `rejected`. Approval by the manager requires all four KYC checks (`config/bangla_qr.php` -> `onboarding.kyc`)
+and an MDR between `mdr_min` and `mdr_max`. Applications older than `sla_hours` (48) are flagged *Past SLA*.
+Admins create manager accounts under Admin -> Staff. Admins and staff keep their direct approve / reject controls,
+which are not gated by the KYC checklist; every decision from any panel is written to the application timeline.
 
-## Contributing
+### Adding the manager panel to an existing install
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Copy `overlay/*` over your project, then:
 
-## Code of Conduct
+```
+php artisan migrate
+php artisan db:seed --class=OnboardingDemoSeeder
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Acquirer officer panel
 
-## Security Vulnerabilities
+The officer owns what happens *after* a merchant is live. Role rules are enforced server-side:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Action | Admin | Staff | Manager | Officer |
+|---|:-:|:-:|:-:|:-:|
+| Approve / reject applications (direct) | yes | yes | via onboarding panel | no |
+| Suspend / reactivate merchants | yes | no | no | yes |
+| Generate settlement batches | yes | no | no | yes |
+| Record settlement payouts | yes | yes | no | yes |
 
-## License
+Exception thresholds are in `config/bangla_qr.php` under `risk`: `failure_rate_pct` (30), `min_attempts` (5) and `high_value` (BDT 50,000).
+`App\Services\RiskMonitor` computes both reports. Admins create officer accounts under Admin -> Staff.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Adding the officer panel to an existing install
+
+No migration is needed. Copy `overlay/*` over your project, then:
+
+```
+php artisan db:seed --class=AcquiringDemoSeeder
+```
+
+This adds `officer@bangla-qr.test` plus a merchant with a failure spike and an 85,000 payment, and a suspended merchant, so the exception screens have something to show.
+
+## How the money flows
+
+1. A payer scans the merchant's QR in any participating wallet or bank app.
+2. Your PSP / switch notifies this system: `POST /api/v1/psp/callback`.
+3. `PaymentService` checks the merchant is approved and the QR is valid (dynamic QR: exact amount, unexpired, single use),
+   computes `MDR = amount x merchant.mdr_percent`, and stores `net = amount - MDR`. Idempotent on `txn_ref`.
+4. `SettlementService` batches every unsettled successful transaction into a settlement; staff pay it out
+   and record the bank / EFT reference. Merchants see the same statement.
+
+### Callback contract
+
+```http
+POST /api/v1/psp/callback
+Content-Type: application/json
+X-Signature: <hex HMAC-SHA256 of the raw request body, key = BQR_PSP_SECRET>
+
+{ "txn_ref": "PSP123", "merchant_code": "BQ12345678", "qr_reference": "INV9XK2LM0QA",
+  "amount": 500.00, "channel": "bkash", "status": "success",
+  "payer_name": "A. Rahman", "payer_account": "01712345678", "paid_at": "2026-12-07T14:03:00+06:00" }
+```
+
+`201` created, `200` duplicate (same `txn_ref`), `401` bad signature, `422` rejected (inactive merchant, wrong amount, expired / used QR).
+`channel` is one of `bkash, nagad, rocket, upay, bank_app, card` (edit `config/bangla_qr.php`). `qr_reference` is only needed for dynamic QR.
+
+## Before going live: things to verify
+
+* **QR payload.** `App\Services\BanglaQrGenerator` produces the EMVCo merchant-presented layout
+  (tags 00, 01, 26, 52, 53, 54, 58, 59, 60, 62, 63 with CRC-16/CCITT-FALSE; the CRC is unit-tested against the standard check value).
+  The merchant-account template (`BQR_GUI`, `BQR_ACCOUNT_TAG`, and what goes in the sub-tags) is a placeholder:
+  align it with the identifiers and templates your institution is assigned under the Bangladesh Bank Bangla QR specification
+  and your switch, and test with real scheme apps. Bangla-script names (tag 64 / alternate language) are not implemented.
+* **Callbacks.** Replace the shared-secret HMAC with whatever your PSP/switch actually uses (mTLS, IP allow-list, their signature scheme), and turn off `BQR_ALLOW_SIMULATION`.
+* **Compliance & data.** KYC document upload / verification, AML screening, audit logging, bank-account encryption at rest,
+  reconciliation files, refunds / chargebacks and automated EFT payout files are not included.
+* **Scale.** Dashboard aggregates are computed live; add summary tables or caching for large volumes.
+
+## Layout
+
+```
+app/Services/        BanglaQrGenerator, PaymentService, SettlementService
+app/Http/Controllers Auth/ Admin/ Backoffice/ (shared by admin+staff) Customer/ Api/
+app/Http/Middleware  RoleMiddleware (role:admin|staff|customer), VerifyPspSignature
+routes/web.php       /admin, /staff share one route set; /customer separate
+routes/api.php       PSP callback
+tests/               QR generator, role access, merchant workflow, callback + settlement
+```
+
+Run tests with `php artisan test`.
