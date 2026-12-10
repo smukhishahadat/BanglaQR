@@ -14,7 +14,7 @@
                 <td><x-badge :status="$r->merchant->status" /></td>
                 <td class="num">{{ $r->attempts }}</td>
                 <td class="num">{{ $r->failed }}</td>
-                <td><div class="meter"><span><i style="width: {{ min(100, $r->rate) }}%"></i></span><b>{{ $r->rate }}%</b></div></td>
+                <td><div class="rate"><span><i style="width: {{ min(100, $r->rate) }}%"></i></span><b>{{ $r->rate }}%</b></div></td>
                 <td class="num">৳{{ number_format($r->volume, 2) }}</td>
                 <td class="right"><a class="btn ghost sm" href="{{ route('officer.merchants.show', $r->merchant) }}">Review</a></td>
             </tr>

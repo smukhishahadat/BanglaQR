@@ -5,7 +5,8 @@
     <div><h1>Dashboard</h1><p>{{ now()->format('l, d F Y') }}</p></div>
     <div class="row">
         <a class="btn ghost" href="{{ route($role.'.settlements.index') }}">Settlements</a>
-        <a class="btn" href="{{ route($role.'.merchants.index', ['status' => 'pending']) }}">Review applications</a>
+        <a class="btn ghost" href="{{ route($role.'.merchants.index', ['status' => 'pending']) }}">Review applications</a>
+        <a class="btn" href="{{ route($role.'.onboarding.create') }}">Onboard a merchant</a>
     </div>
 </div>
 

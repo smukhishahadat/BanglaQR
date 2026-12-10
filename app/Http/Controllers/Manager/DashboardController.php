@@ -14,11 +14,13 @@ class DashboardController extends Controller
         $sla = config('bangla_qr.onboarding.sla_hours');
         $since = now()->subDays(29)->startOfDay();
 
-        $open = Merchant::open()->get(['id', 'status', 'assigned_to', 'created_at']);
+        $open = Merchant::open()->get(['id', 'status', 'assigned_to', 'created_at', 'submitted_at']);
+        $active = $open->reject(fn ($m) => $m->status === Merchant::RETURNED);   // returned = with the maker, SLA clock paused
+        $age = fn ($m) => ($m->submitted_at ?? $m->created_at);
         $aging = [
-            'Under 24 hours' => $open->filter(fn ($m) => $m->created_at->gt(now()->subHours(24)))->count(),
-            '24 hours to SLA' => $open->filter(fn ($m) => $m->created_at->lte(now()->subHours(24)) && $m->created_at->gt(now()->subHours($sla)))->count(),
-            'Past SLA' => $open->filter(fn ($m) => $m->created_at->lte(now()->subHours($sla)))->count(),
+            'Under 24 hours' => $active->filter(fn ($m) => $age($m)->gt(now()->subHours(24)))->count(),
+            '24 hours to SLA' => $active->filter(fn ($m) => $age($m)->lte(now()->subHours(24)) && $age($m)->gt(now()->subHours($sla)))->count(),
+            'Past SLA' => $active->filter(fn ($m) => $age($m)->lte(now()->subHours($sla)))->count(),
         ];
 
         $decided = Merchant::whereIn('status', [Merchant::APPROVED, Merchant::REJECTED, Merchant::SUSPENDED])
@@ -33,6 +35,7 @@ class DashboardController extends Controller
                 'unassigned' => $open->whereNull('assigned_to')->count(),
                 'overdue' => $aging['Past SLA'],
                 'info' => $open->where('status', Merchant::INFO_REQUESTED)->count(),
+                'returned' => $open->where('status', Merchant::RETURNED)->count(),
                 'approved' => $approved,
                 'rejected' => $rejected,
                 'rate' => ($approved + $rejected) ? round($approved / ($approved + $rejected) * 100) : null,

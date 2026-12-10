@@ -2,13 +2,14 @@
     $user = auth()->user();
     $role = $user->role;
     $nav = match ($role) {
-        'admin' => [['dashboard', 'Dashboard', 'dashboard'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['staff.*', 'Staff', 'staff.index']],
-        'staff' => [['dashboard', 'Dashboard', 'dashboard'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index']],
+        'admin' => [['dashboard', 'Dashboard', 'dashboard'], ['onboarding.*', 'Onboard merchant', 'onboarding.index'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['staff.*', 'Staff', 'staff.index']],
+        'staff' => [['dashboard', 'Dashboard', 'dashboard'], ['onboarding.*', 'Onboard merchant', 'onboarding.index'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index']],
         'officer' => [['dashboard', 'Dashboard', 'dashboard'], ['exceptions.*', 'Exceptions', 'exceptions.index'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index']],
         'manager' => [['dashboard', 'Dashboard', 'dashboard'], ['applications.*', 'Applications', 'applications.index']],
         default => [['dashboard', 'Dashboard', 'dashboard'], ['qr.*', 'QR codes', 'qr.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['profile.*', 'Business profile', 'profile.edit']],
     };
-    $pending = in_array($role, ['admin', 'staff']) ? \App\Models\Merchant::where('status', 'pending')->count() : 0;
+    $pending = in_array($role, ['admin', 'staff', 'manager']) ? \App\Models\Merchant::where('status', 'pending')->count() : 0;
+    $returned = in_array($role, ['admin', 'staff']) ? \App\Models\Merchant::where('status', 'returned')->where('onboarded_by', $user->id)->count() : 0;
     $panelName = ['admin' => 'Administration', 'staff' => 'Operations', 'manager' => 'Onboarding', 'officer' => 'Acquiring operations', 'customer' => 'Merchant portal'][$role];
 @endphp
 <!doctype html>
@@ -33,6 +34,7 @@
                 <a href="{{ route($role.'.'.$route) }}" class="{{ request()->routeIs($role.'.'.$pattern) ? 'on' : '' }}">
                     {{ $label }}
                     @if (in_array($route, ['merchants.index', 'applications.index']) && $pending) <span class="n">{{ $pending }}</span> @endif
+                    @if ($route === 'onboarding.index' && $returned) <span class="n" title="Sent back to you">{{ $returned }}</span> @endif
                 </a>
             @endforeach
         </nav>

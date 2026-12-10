@@ -14,15 +14,25 @@ class Merchant extends Model
     public const REJECTED = 'rejected';
     public const SUSPENDED = 'suspended';
     public const INFO_REQUESTED = 'info_requested';
+    public const DRAFT = 'draft';          // maker is still preparing it; invisible to the manager
+    public const RETURNED = 'returned';    // manager sent it back to the maker
 
     /** Statuses that mean the application is still being worked on. */
-    public const OPEN = [self::PENDING, self::INFO_REQUESTED];
+    public const OPEN = [self::PENDING, self::INFO_REQUESTED, self::RETURNED];
+
+    /** Fields a maker must fill in before an application can be submitted to the manager. */
+    public const SUBMISSION_FIELDS = [
+        'business_name' => 'business name', 'mcc' => 'category', 'phone' => 'phone', 'address' => 'address', 'city' => 'city',
+        'trade_license_no' => 'trade licence no.', 'nid_no' => 'owner NID', 'bank_name' => 'bank',
+        'bank_account_name' => 'account name', 'bank_account_no' => 'account number',
+    ];
 
     protected $fillable = [
         'user_id', 'merchant_code', 'business_name', 'business_type', 'mcc', 'trade_license_no',
         'nid_no', 'phone', 'address', 'city', 'status', 'mdr_percent',
         'bank_name', 'bank_branch', 'bank_account_name', 'bank_account_no',
         'reviewed_by', 'reviewed_at', 'review_note', 'assigned_to', 'assigned_at', 'kyc_checks',
+        'onboarded_by', 'channel', 'proposed_mdr', 'submitted_at',
     ];
 
     protected function casts(): array
@@ -32,6 +42,8 @@ class Merchant extends Model
             'reviewed_at' => 'datetime',
             'assigned_at' => 'datetime',
             'kyc_checks' => 'array',
+            'proposed_mdr' => 'decimal:2',
+            'submitted_at' => 'datetime',
         ];
     }
 
@@ -62,6 +74,11 @@ class Merchant extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    public function onboarder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'onboarded_by');
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(OnboardingEvent::class)->latest('id');
@@ -77,9 +94,34 @@ class Merchant extends Model
         return in_array($this->status, self::OPEN, true);
     }
 
+    /** Created through the back-office dashboard by a maker, so a manager must decide it. */
+    public function isDashboardOnboarded(): bool
+    {
+        return $this->onboarded_by !== null;
+    }
+
+    public function isMakerEditable(): bool
+    {
+        return in_array($this->status, [self::DRAFT, self::RETURNED], true);
+    }
+
+    /** When the manager's SLA clock started. */
+    public function clockStart()
+    {
+        return $this->submitted_at ?? $this->created_at;
+    }
+
+    /** Past SLA only while the ball is with the manager or merchant, not while it is back with the maker. */
     public function isOverdue(): bool
     {
-        return $this->isOpen() && $this->created_at->lte(now()->subHours(config('bangla_qr.onboarding.sla_hours')));
+        return in_array($this->status, [self::PENDING, self::INFO_REQUESTED], true)
+            && $this->clockStart()->lte(now()->subHours(config('bangla_qr.onboarding.sla_hours')));
+    }
+
+    /** @return list<string> labels of required fields that are still empty */
+    public function missingForSubmission(): array
+    {
+        return collect(self::SUBMISSION_FIELDS)->filter(fn ($label, $field) => blank($this->{$field}))->values()->all();
     }
 
     public function kycTotal(): int

@@ -5,8 +5,8 @@
 
 <div class="row" style="margin-bottom:14px">
     @php
-        $open = ($counts['pending'] ?? 0) + ($counts['info_requested'] ?? 0);
-        $tabs = ['open' => ['Open', $open], 'pending' => ['New', $counts['pending'] ?? 0], 'info_requested' => ['Info requested', $counts['info_requested'] ?? 0], 'approved' => ['Approved', $counts['approved'] ?? 0], 'rejected' => ['Rejected', $counts['rejected'] ?? 0], 'all' => ['All', $counts->sum()]];
+        $open = ($counts['pending'] ?? 0) + ($counts['info_requested'] ?? 0) + ($counts['returned'] ?? 0);
+        $tabs = ['open' => ['Open', $open], 'pending' => ['New', $counts['pending'] ?? 0], 'info_requested' => ['Info requested', $counts['info_requested'] ?? 0], 'returned' => ['Returned to maker', $counts['returned'] ?? 0], 'approved' => ['Approved', $counts['approved'] ?? 0], 'rejected' => ['Rejected', $counts['rejected'] ?? 0], 'all' => ['All', $counts->sum()]];
     @endphp
     @foreach ($tabs as $key => [$label, $n])
         <a class="btn sm {{ $status === $key ? '' : 'ghost' }}" href="{{ route('manager.applications.index', array_filter(['status' => $key, 'assigned' => $assigned, 'q' => request('q')])) }}">{{ $label }} ({{ $n }})</a>
@@ -36,9 +36,9 @@
             @forelse ($merchants as $m)
                 <tr>
                     <td>@if ($m->isOpen())<input class="pick" type="checkbox" name="ids[]" value="{{ $m->id }}" aria-label="Select {{ $m->business_name }}" style="width:auto">@endif</td>
-                    <td><a href="{{ route('manager.applications.show', $m) }}"><b>{{ $m->business_name }}</b></a><div class="small muted">{{ $m->user->name }} · {{ $m->city }}</div></td>
+                    <td><a href="{{ route('manager.applications.show', $m) }}"><b>{{ $m->business_name }}</b></a><div class="small muted">{{ $m->user->name }} · {{ $m->city }}@if ($m->onboarder) · via dashboard ({{ $m->onboarder->name }})@endif</div></td>
                     <td>{{ $m->business_type }}</td>
-                    <td class="small">{{ $m->created_at->diffForHumans(null, true) }} @if ($m->isOverdue()) <span class="tag">Past SLA</span> @endif</td>
+                    <td class="small">{{ ($m->submitted_at ?? $m->created_at)->diffForHumans(null, true) }} @if ($m->isOverdue()) <span class="tag">Past SLA</span> @endif</td>
                     <td><span class="meter" title="{{ $m->kycPassed() }} of {{ $m->kycTotal() }} checks">@for ($i = 0; $i < $m->kycTotal(); $i++)<i class="{{ $i < $m->kycPassed() ? 'on' : '' }}"></i>@endfor</span></td>
                     <td>{{ $m->assignee?->name ?? '—' }}</td>
                     <td><x-badge :status="$m->status" /></td>

@@ -1,7 +1,8 @@
 @extends('layouts.app')
 @section('title', 'Merchants')
 @section('content')
-<div class="head"><div><h1>Merchants</h1><p>Onboarding queue and active acquiring accounts.</p></div></div>
+<div class="head"><div><h1>Merchants</h1><p>Onboarding queue and active acquiring accounts.</p></div>
+    @if (in_array($role, ['admin', 'staff'])) <a class="btn" href="{{ route($role.'.onboarding.create') }}">Onboard a merchant</a> @endif</div>
 
 <div class="row" style="margin-bottom:14px">
     @foreach ([null => 'All', 'pending' => 'Pending', 'info_requested' => 'Info requested', 'approved' => 'Approved', 'suspended' => 'Suspended', 'rejected' => 'Rejected'] as $key => $label)

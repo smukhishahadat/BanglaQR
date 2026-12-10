@@ -8,13 +8,13 @@ calculate MDR, and settle merchants to their bank accounts.
 
 | Panel | URL | Who | What they do |
 |---|---|---|---|
-| Admin | `/admin` | Administrators | Everything staff can do, plus: set merchant MDR, suspend / reactivate, manage staff accounts, generate settlement batches, post demo payments |
-| Staff | `/staff` | Operations team | Review and approve / reject applications, browse and export transactions, mark settlements paid |
-| Onboarding manager | `/manager` | Onboarding managers | Run the application pipeline: SLA-aware queue, bulk or single assignment to staff reviewers, KYC checklist, request more information from the merchant, approve with an MDR (within a configured range) or reject with a reason, full audit timeline, team workload and approval metrics |
+| Admin | `/admin` | Administrators | Everything staff can do (including onboarding as a maker), plus: set merchant MDR, suspend / reactivate, manage staff accounts, generate settlement batches, post demo payments |
+| Staff | `/staff` | Operations team | Onboard merchants through the dashboard (maker) and track them, review self-registered applications, browse and export transactions, mark settlements paid |
+| Onboarding manager | `/manager` | Onboarding managers | Run the application pipeline: SLA-aware queue, bulk or single assignment to staff reviewers, KYC checklist, request more information from the merchant, approve with an MDR (within a configured range), reject with a reason, or send a dashboard-onboarded application back to its maker, full audit timeline, team workload and approval metrics |
 | Acquirer officer | `/officer` | Acquiring operations | Exception monitoring (failure-rate spikes, high-value payments, 7/14/30-day windows), suspend / reactivate merchants, generate settlement batches and record payouts, transaction search with minimum-amount filter and CSV export |
 | Customer | `/customer` | Merchants | Business and bank profile, create / print / download QR codes, transactions, settlement statements |
 
-Merchants self-register at `/register`; the application waits as **pending** until staff or an admin approves it.
+Merchants either self-register at `/register` or are onboarded by staff through the dashboard; either way the onboarding manager works the queue (see *Maker-checker onboarding* below).
 
 ## Install
 
@@ -58,13 +58,43 @@ php artisan migrate
 php artisan db:seed --class=OnboardingDemoSeeder
 ```
 
+## Maker-checker onboarding (dashboard)
+
+Back-office users can onboard a merchant on the merchant's behalf. A second person, the onboarding manager, decides.
+
+```
+Staff / Admin (maker)                          Onboarding manager (checker)
+Onboard merchant -> Save draft
+                 -> Submit  ------------------>  Review + KYC checklist
+                                                   |-- Approve       -> merchant is live, can issue QR codes
+                                                   |-- Reject        -> final, reason required
+        <-- Send back to maker (reason) <---------'
+Fix and Resubmit  ------------------------------>  back in the queue, KYC restarts
+```
+
+* **Maker** (`/staff/onboarding`, `/admin/onboarding`): creates the merchant's login and application, saves drafts, submits when every required field is filled. Staff see only their own onboardings; admins see all. A submitted application is locked until the manager decides or sends it back.
+* **Checker** (`/manager/applications`): drafts are invisible until submitted. The manager completes the KYC checklist, grants MDR inside the allowed band (the maker's proposal is pre-filled), and approves, rejects or sends back. Every step is on the application timeline.
+* **Controls:** admin and staff cannot approve or reject a dashboard-onboarded merchant through the shared merchants screen; a person cannot decide an application they onboarded; the SLA clock starts at submission and pauses while an application is with the maker.
+* Merchants who register themselves at `/register` keep the existing flow: the manager can request information from the merchant instead of sending back to a maker.
+
+### Adding maker-checker to an existing install
+
+Copy `overlay/*` over your project, then:
+
+```
+php artisan migrate
+php artisan db:seed --class=MakerCheckerDemoSeeder
+```
+
+The seeder adds four dashboard-onboarded applications (a draft, a recent submission, one sent back, one past SLA). It needs the staff and manager demo users to exist.
+
 ## Acquirer officer panel
 
 The officer owns what happens *after* a merchant is live. Role rules are enforced server-side:
 
 | Action | Admin | Staff | Manager | Officer |
 |---|:-:|:-:|:-:|:-:|
-| Approve / reject applications (direct) | yes | yes | via onboarding panel | no |
+| Approve / reject self-registered applications directly | yes | yes | via onboarding panel | no |
 | Suspend / reactivate merchants | yes | no | no | yes |
 | Generate settlement batches | yes | no | no | yes |
 | Record settlement payouts | yes | yes | no | yes |

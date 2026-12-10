@@ -4,7 +4,7 @@
 <div class="head">
     <div>
         <h1>{{ $merchant->business_name }} <x-badge :status="$merchant->status" /> @if ($merchant->isOverdue()) <span class="tag">Past SLA</span> @endif</h1>
-        <p>Submitted {{ $merchant->created_at->format('d M Y, H:i') }} ({{ $merchant->created_at->diffForHumans() }}) · <span class="mono">{{ $merchant->merchant_code }}</span></p>
+        <p>Submitted {{ $merchant->clockStart()->format('d M Y, H:i') }} ({{ $merchant->clockStart()->diffForHumans() }}) · <span class="mono">{{ $merchant->merchant_code }}</span>@if ($merchant->onboarder) · onboarded by {{ $merchant->onboarder->name }} through the dashboard @endif</p>
     </div>
     <a class="btn ghost" href="{{ route('manager.applications.index') }}">Back to queue</a>
 </div>
@@ -49,20 +49,28 @@
             @if ($merchant->assigned_at) <div class="hint">Assigned {{ $merchant->assigned_at->diffForHumans() }}</div> @endif
         </div>
 
-        @if ($merchant->isOpen())
+        @if ($merchant->status === 'returned')
+        <div class="card"><h2>Decision</h2>
+            <div class="flash back" style="margin:0"><b>Sent back to {{ $merchant->onboarder?->name ?? 'the maker' }}.</b> “{{ $merchant->review_note }}”
+                <div class="small" style="margin-top:4px">It returns to your queue when they resubmit it.</div></div></div>
+        @elseif ($merchant->isOpen())
         <div class="card">
             <h2>Decision</h2>
             <form method="post" action="{{ route('manager.applications.decide', $merchant) }}">
                 @csrf
                 <div class="f" style="max-width:220px"><label for="mdr">MDR to grant (%)</label>
-                    <input id="mdr" name="mdr_percent" type="number" step="0.01" min="{{ $mdrMin }}" max="{{ $mdrMax }}" value="{{ old('mdr_percent', $merchant->mdr_percent) }}">
-                    <div class="hint">Between {{ $mdrMin }}% and {{ $mdrMax }}%. Used on approval.</div></div>
+                    <input id="mdr" name="mdr_percent" type="number" step="0.01" min="{{ $mdrMin }}" max="{{ $mdrMax }}" value="{{ old('mdr_percent', $merchant->proposed_mdr ?? $merchant->mdr_percent) }}">
+                    <div class="hint">Between {{ $mdrMin }}% and {{ $mdrMax }}%. Used on approval.@if ($merchant->proposed_mdr) The maker proposed {{ $merchant->proposed_mdr }}%.@endif</div></div>
                 <div class="f"><label for="note">Message / reason</label>
                     <textarea id="note" name="note" rows="3" maxlength="500">{{ old('note') }}</textarea>
-                    <div class="hint">Required to reject or request information. The merchant sees it.</div></div>
+                    <div class="hint">Required to reject, send back or request information. {{ $merchant->isDashboardOnboarded() ? 'The maker sees it.' : 'The merchant sees it.' }}</div></div>
                 <div class="row">
                     <button class="btn" name="action" value="approve" @disabled(! $merchant->kycComplete())>Approve</button>
-                    <button class="btn ghost" name="action" value="request_info">Request information</button>
+                    @if ($merchant->isDashboardOnboarded())
+                        <button class="btn ghost" name="action" value="return">Send back to maker</button>
+                    @else
+                        <button class="btn ghost" name="action" value="request_info">Request information</button>
+                    @endif
                     <button class="btn danger" name="action" value="reject">Reject</button>
                 </div>
                 @unless ($merchant->kycComplete()) <div class="hint" style="margin-top:8px">Approval unlocks when all KYC checks are saved as verified.</div> @endunless

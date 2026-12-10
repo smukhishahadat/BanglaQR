@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Backoffice\DashboardController;
 use App\Http\Controllers\Backoffice\MerchantController;
+use App\Http\Controllers\Backoffice\OnboardingController;
 use App\Http\Controllers\Backoffice\SettlementController;
 use App\Http\Controllers\Backoffice\TransactionController;
 use App\Http\Controllers\Customer;
@@ -38,9 +39,24 @@ $backoffice = function () {
     Route::post('settlements/{settlement}/pay', [SettlementController::class, 'pay'])->name('settlements.pay');
 };
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () use ($backoffice) {
+/*
+| Maker side of merchant onboarding: admin and staff prepare and submit; the manager decides (see the manager routes).
+*/
+$maker = function () {
+    Route::get('onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
+    Route::get('onboarding/create', [OnboardingController::class, 'create'])->name('onboarding.create');
+    Route::post('onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
+    Route::get('onboarding/{merchant}', [OnboardingController::class, 'show'])->name('onboarding.show');
+    Route::get('onboarding/{merchant}/edit', [OnboardingController::class, 'edit'])->name('onboarding.edit');
+    Route::put('onboarding/{merchant}', [OnboardingController::class, 'update'])->name('onboarding.update');
+    Route::post('onboarding/{merchant}/submit', [OnboardingController::class, 'submit'])->name('onboarding.submit');
+    Route::delete('onboarding/{merchant}', [OnboardingController::class, 'destroy'])->name('onboarding.destroy');
+};
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () use ($backoffice, $maker) {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     $backoffice();
+    $maker();
 
     Route::patch('merchants/{merchant}/mdr', [MerchantController::class, 'updateMdr'])->name('merchants.mdr');
     Route::post('merchants/{merchant}/simulate', [MerchantController::class, 'simulate'])->name('merchants.simulate');
@@ -52,9 +68,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('staff/{user}/toggle', [StaffController::class, 'toggle'])->name('staff.toggle');
 });
 
-Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () use ($backoffice) {
+Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () use ($backoffice, $maker) {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     $backoffice();
+    $maker();
 });
 
 Route::middleware(['auth', 'role:officer'])->prefix('officer')->name('officer.')->group(function () use ($backoffice) {

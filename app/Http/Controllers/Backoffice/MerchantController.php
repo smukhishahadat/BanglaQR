@@ -30,6 +30,7 @@ class MerchantController extends Controller
 
         $merchants = Merchant::with('user')
             ->search($request->query('q'))
+            ->where(fn ($q) => $q->where('status', '!=', Merchant::DRAFT)->orWhere('onboarded_by', $request->user()->id))   // drafts of other makers stay private
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($request->query('assigned') === 'me', fn ($q) => $q->where('assigned_to', $request->user()->id))
             ->latest()
@@ -45,6 +46,8 @@ class MerchantController extends Controller
 
     public function show(Request $request, Merchant $merchant): View
     {
+        abort_if($merchant->status === Merchant::DRAFT && (int) $merchant->onboarded_by !== $request->user()->id, 404);
+
         $merchant->load(['user', 'reviewer']);
 
         return view('backoffice.merchants.show', [
@@ -71,6 +74,10 @@ class MerchantController extends Controller
         [$from, $to, $roles] = self::TRANSITIONS[$data['action']];
 
         abort_unless(in_array($request->user()->role, $roles, true), 403, 'Your role cannot do this.');
+
+        if (in_array($data['action'], ['approve', 'reject'], true) && $merchant->onboarded_by) {
+            return back()->withErrors(['action' => 'This merchant was onboarded through the dashboard. The onboarding manager must approve, send back or reject it.']);
+        }
 
         if (! in_array($merchant->status, $from, true)) {
             return back()->withErrors(['action' => "Cannot {$data['action']} a merchant that is {$merchant->status}."]);
@@ -137,7 +144,8 @@ class MerchantController extends Controller
     private function actionsFor(User $user, Merchant $merchant): array
     {
         return collect(self::TRANSITIONS)
-            ->filter(fn ($t) => in_array($merchant->status, $t[0], true) && in_array($user->role, $t[2], true))
+            ->filter(fn ($t, $action) => in_array($merchant->status, $t[0], true) && in_array($user->role, $t[2], true)
+                && ! ($merchant->onboarded_by && in_array($action, ['approve', 'reject'], true)))
             ->keys()->all();
     }
 }

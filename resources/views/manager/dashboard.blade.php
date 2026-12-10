@@ -11,6 +11,7 @@
     <div class="stat"><span>Unassigned</span><b>{{ $stats['unassigned'] }}</b></div>
     <div class="stat"><span>Past SLA</span><b style="{{ $stats['overdue'] ? 'color:var(--bad)' : '' }}">{{ $stats['overdue'] }}</b></div>
     <div class="stat"><span>Waiting on merchant</span><b>{{ $stats['info'] }}</b></div>
+    <div class="stat"><span>Returned to maker</span><b>{{ $stats['returned'] }}</b></div>
     <div class="stat"><span>Approval rate, 30 days</span><b>{{ $stats['rate'] !== null ? $stats['rate'].'%' : '—' }}</b><span class="small">{{ $stats['approved'] }} approved · {{ $stats['rejected'] }} rejected</span></div>
     <div class="stat"><span>Average time to decision</span><b>{{ $stats['hours'] !== null ? $stats['hours'].' h' : '—' }}</b></div>
 </div>
