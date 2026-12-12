@@ -112,7 +112,7 @@ class OfficerPanelTest extends TestCase
             ->assertOk()->assertSee('Test Mart')->assertSee('100%');
     }
 
-    public function test_officer_generates_and_pays_settlements_but_staff_cannot_generate(): void
+    public function test_officer_generates_settlements_but_cannot_approve_or_pay_them(): void
     {
         $officer = $this->makeUser(User::OFFICER);
         $m = $this->makeMerchant(Merchant::APPROVED, 2.0);
@@ -124,10 +124,13 @@ class OfficerPanelTest extends TestCase
         $this->actingAs($officer)->post('/officer/settlements/generate', ['until' => now()->toDateString()])->assertSessionHasNoErrors();
         $settlement = Settlement::firstOrFail();
         $this->assertSame('980.00', (string) $settlement->net_amount);
+        $this->assertSame($officer->id, $settlement->generated_by);
+        $this->assertSame(Settlement::PENDING, $settlement->status);
 
-        $this->actingAs($officer)->post("/officer/settlements/{$settlement->id}/pay", ['bank_reference' => 'EFT-1001'])->assertSessionHasNoErrors();
-        $this->assertSame(Settlement::PAID, $settlement->fresh()->status);
-        $this->assertSame($officer->id, $settlement->fresh()->processed_by);
+        // Payout authority sits with accounts: the routes don't exist for the officer.
+        $this->actingAs($officer)->post("/officer/settlements/{$settlement->id}/approve")->assertNotFound();
+        $this->actingAs($officer)->post("/officer/settlements/{$settlement->id}/pay", ['bank_reference' => 'EFT-1'])->assertNotFound();
+        $this->assertSame(Settlement::PENDING, $settlement->fresh()->status);
     }
 
     public function test_transactions_can_be_filtered_by_minimum_amount(): void

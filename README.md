@@ -9,9 +9,10 @@ calculate MDR, and settle merchants to their bank accounts.
 | Panel | URL | Who | What they do |
 |---|---|---|---|
 | Admin | `/admin` | Administrators | Everything staff can do (including onboarding as a maker), plus: set merchant MDR, suspend / reactivate, manage staff accounts, generate settlement batches, post demo payments |
-| Staff | `/staff` | Operations team | Onboard merchants through the dashboard (maker) and track them, review self-registered applications, browse and export transactions, mark settlements paid |
+| Staff | `/staff` | Operations team | Onboard merchants through the dashboard (maker) and track them, review self-registered applications, browse and export transactions, view settlements and raise refunds |
 | Onboarding manager | `/manager` | Onboarding managers | Run the application pipeline: SLA-aware queue, bulk or single assignment to staff reviewers, KYC checklist, request more information from the merchant, approve with an MDR (within a configured range), reject with a reason, or send a dashboard-onboarded application back to its maker, full audit timeline, team workload and approval metrics |
 | Acquirer officer | `/officer` | Acquiring operations | Exception monitoring (failure-rate spikes, high-value payments, 7/14/30-day windows), suspend / reactivate merchants, generate settlement batches and record payouts, transaction search with minimum-amount filter and CSV export |
+| Accounts manager | `/accounts` | Finance | Approve, hold and pay settlements (with a bank payout file), decide and complete refunds, see what is owed to merchants and payers |
 | Customer | `/customer` | Merchants | Business and bank profile, create / print / download QR codes, transactions, settlement statements |
 
 Merchants either self-register at `/register` or are onboarded by staff through the dashboard; either way the onboarding manager works the queue (see *Maker-checker onboarding* below).
@@ -39,7 +40,7 @@ On Windows, enable `pdo_sqlite`, `sqlite3`, `mbstring`, `fileinfo` and `xmlwrite
 installs `bacon/bacon-qr-code`, appends the `BQR_*` settings to `.env`, migrates, seeds and runs the tests.
 
 Demo logins (password `password`): `admin@bangla-qr.test`, `staff@bangla-qr.test`, `manager@bangla-qr.test`,
-`officer@bangla-qr.test`, `merchant@bangla-qr.test` (also `spice@…` approved, `books@…` pending).
+`officer@bangla-qr.test`, `accounts@bangla-qr.test`, `merchant@bangla-qr.test` (also `spice@…` approved, `books@…` pending).
 
 ## Onboarding workflow
 
@@ -97,7 +98,7 @@ The officer owns what happens *after* a merchant is live. Role rules are enforce
 | Approve / reject self-registered applications directly | yes | yes | via onboarding panel | no |
 | Suspend / reactivate merchants | yes | no | no | yes |
 | Generate settlement batches | yes | no | no | yes |
-| Record settlement payouts | yes | yes | no | yes |
+| Approve, hold, pay settlements | yes | no | no | no (accounts does) |
 
 Exception thresholds are in `config/bangla_qr.php` under `risk`: `failure_rate_pct` (30), `min_attempts` (5) and `high_value` (BDT 50,000).
 `App\Services\RiskMonitor` computes both reports. Admins create officer accounts under Admin -> Staff.
@@ -112,14 +113,52 @@ php artisan db:seed --class=AcquiringDemoSeeder
 
 This adds `officer@bangla-qr.test` plus a merchant with a failure spike and an 85,000 payment, and a suspended merchant, so the exception screens have something to show.
 
+## Settlements and refunds (accounts manager)
+
+**Settlements**: money out needs a second person.
+
+```
+Acquirer officer / admin          Accounts manager
+Generate batch  ------------->    Approve (not the person who generated it)
+                                    |  Hold (reason)  <->  Release (needs approval again)
+                                    v
+                                  Pay: record the bank / EFT reference after the transfer
+```
+
+* Approved batches can be downloaded as a bank payout file (CSV).
+* Approval and payment are refused for a suspended merchant or one with no bank account on file.
+* Staff and officers can see settlements but have no approve or pay routes.
+
+**Refunds**: requested by the merchant (from their transactions) or raised by staff, officers or admins on a customer's behalf.
+
+```
+Requested -> Approved -> Refunded (payer paid back through the PSP, reference recorded)
+         \-> Rejected (reason required)
+```
+
+* Only successful payments within 30 days, up to the amount still left on the payment (partial refunds allowed; rejected ones free the amount). Set `refunds.window_days` in `config/bangla_qr.php`.
+* Whoever raised a refund cannot decide it. Only accounts and admin decide and complete refunds.
+* **Recovery:** approved and refunded refunds are deducted from the merchant's next settlement. By default the merchant gets the MDR share on the refunded amount back (`refunds.return_mdr`). If refunds exceed a batch's net, nothing is created and everything carries forward to the next run.
+* A settlement shows its refund deductions; the merchant sees the same in their statement.
+
+### Adding the accounts panel to an existing install
+
+Copy `overlay/*` over your project, then:
+
+```
+php artisan migrate
+php artisan db:seed --class=AccountsDemoSeeder
+```
+
+This adds `accounts@bangla-qr.test` (password `password`), sample refunds in each state, and puts one existing pending settlement to approved and another on hold. **Behaviour change:** officers and staff can no longer mark settlements as paid; use the accounts login (or admin).
+
 ## How the money flows
 
 1. A payer scans the merchant's QR in any participating wallet or bank app.
 2. Your PSP / switch notifies this system: `POST /api/v1/psp/callback`.
 3. `PaymentService` checks the merchant is approved and the QR is valid (dynamic QR: exact amount, unexpired, single use),
    computes `MDR = amount x merchant.mdr_percent`, and stores `net = amount - MDR`. Idempotent on `txn_ref`.
-4. `SettlementService` batches every unsettled successful transaction into a settlement; staff pay it out
-   and record the bank / EFT reference. Merchants see the same statement.
+4. `SettlementService` batches every unsettled successful transaction into a settlement, less approved refunds. Accounts approves it and pays it out, recording the bank / EFT reference. Merchants see the same statement.
 
 ### Callback contract
 

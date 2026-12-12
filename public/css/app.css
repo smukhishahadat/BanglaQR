@@ -179,3 +179,7 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.84
 .flash.back{background:#F1ECFA;color:#3F2A7A;border-color:#D5C9EE}
 .steps{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.86rem;color:var(--muted);margin:0 0 18px}
 .steps b{color:var(--text)} .steps span.on{color:var(--ink-2);font-weight:600}
+
+/* settlements and refunds */
+.b-held,.b-requested{background:#FBEBCF;color:var(--warn)}
+.b-refunded{background:#DEE9F6;color:var(--info)}

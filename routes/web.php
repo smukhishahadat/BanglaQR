@@ -4,7 +4,9 @@ use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Backoffice\DashboardController;
 use App\Http\Controllers\Backoffice\MerchantController;
+use App\Http\Controllers\Accounts;
 use App\Http\Controllers\Backoffice\OnboardingController;
+use App\Http\Controllers\Backoffice\RefundController;
 use App\Http\Controllers\Backoffice\SettlementController;
 use App\Http\Controllers\Backoffice\TransactionController;
 use App\Http\Controllers\Customer;
@@ -36,7 +38,27 @@ $backoffice = function () {
     Route::get('transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
 
     Route::get('settlements', [SettlementController::class, 'index'])->name('settlements.index');
+};
+
+/* Anyone in the back office can list and raise refunds. */
+$raise = function () {
+    Route::get('refunds', [RefundController::class, 'index'])->name('refunds.index');
+    Route::get('refunds/create', [RefundController::class, 'create'])->name('refunds.create');
+    Route::post('refunds', [RefundController::class, 'store'])->name('refunds.store');
+};
+
+/* Money movement: approving, holding and paying settlements; deciding and completing refunds. Admin and accounts only. */
+$finance = function () {
+    Route::get('settlements/export', [SettlementController::class, 'export'])->name('settlements.export');
+    Route::get('settlements/{settlement}', [SettlementController::class, 'show'])->name('settlements.show');
+    Route::post('settlements/{settlement}/approve', [SettlementController::class, 'approve'])->name('settlements.approve');
+    Route::post('settlements/{settlement}/hold', [SettlementController::class, 'hold'])->name('settlements.hold');
+    Route::post('settlements/{settlement}/release', [SettlementController::class, 'release'])->name('settlements.release');
     Route::post('settlements/{settlement}/pay', [SettlementController::class, 'pay'])->name('settlements.pay');
+
+    Route::get('refunds/{refund}', [RefundController::class, 'show'])->name('refunds.show');
+    Route::post('refunds/{refund}/decide', [RefundController::class, 'decide'])->name('refunds.decide');
+    Route::post('refunds/{refund}/complete', [RefundController::class, 'complete'])->name('refunds.complete');
 };
 
 /*
@@ -53,10 +75,12 @@ $maker = function () {
     Route::delete('onboarding/{merchant}', [OnboardingController::class, 'destroy'])->name('onboarding.destroy');
 };
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () use ($backoffice, $maker) {
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () use ($backoffice, $maker, $raise, $finance) {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     $backoffice();
     $maker();
+    $raise();
+    $finance();
 
     Route::patch('merchants/{merchant}/mdr', [MerchantController::class, 'updateMdr'])->name('merchants.mdr');
     Route::post('merchants/{merchant}/simulate', [MerchantController::class, 'simulate'])->name('merchants.simulate');
@@ -68,16 +92,18 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('staff/{user}/toggle', [StaffController::class, 'toggle'])->name('staff.toggle');
 });
 
-Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () use ($backoffice, $maker) {
+Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () use ($backoffice, $maker, $raise) {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     $backoffice();
     $maker();
+    $raise();
 });
 
-Route::middleware(['auth', 'role:officer'])->prefix('officer')->name('officer.')->group(function () use ($backoffice) {
+Route::middleware(['auth', 'role:officer'])->prefix('officer')->name('officer.')->group(function () use ($backoffice, $raise) {
     Route::get('/', [Officer\DashboardController::class, 'index'])->name('dashboard');
     Route::get('exceptions', [Officer\ExceptionController::class, 'index'])->name('exceptions.index');
     $backoffice();
+    $raise();
 
     Route::post('settlements/generate', [SettlementController::class, 'generate'])->name('settlements.generate');
 });
@@ -92,6 +118,13 @@ Route::middleware(['auth', 'role:manager'])->prefix('manager')->name('manager.')
     Route::post('applications/{merchant}/kyc', [Manager\ApplicationController::class, 'kyc'])->name('applications.kyc');
     Route::post('applications/{merchant}/note', [Manager\ApplicationController::class, 'note'])->name('applications.note');
     Route::post('applications/{merchant}/decide', [Manager\ApplicationController::class, 'decide'])->name('applications.decide');
+});
+
+Route::middleware(['auth', 'role:accounts'])->prefix('accounts')->name('accounts.')->group(function () use ($backoffice, $raise, $finance) {
+    Route::get('/', [Accounts\DashboardController::class, 'index'])->name('dashboard');
+    $backoffice();
+    $raise();
+    $finance();
 });
 
 Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer.')->group(function () {
@@ -109,4 +142,8 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
 
     Route::get('transactions', [Customer\TransactionController::class, 'index'])->name('transactions.index');
     Route::get('settlements', [Customer\SettlementController::class, 'index'])->name('settlements.index');
+
+    Route::get('refunds', [Customer\RefundController::class, 'index'])->name('refunds.index');
+    Route::get('refunds/create', [Customer\RefundController::class, 'create'])->name('refunds.create');
+    Route::post('refunds', [Customer\RefundController::class, 'store'])->name('refunds.store');
 });

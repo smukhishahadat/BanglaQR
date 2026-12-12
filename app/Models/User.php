@@ -16,6 +16,7 @@ class User extends Authenticatable
     public const STAFF = 'staff';
     public const MANAGER = 'manager';
     public const OFFICER = 'officer';
+    public const ACCOUNTS = 'accounts';
     public const CUSTOMER = 'customer';
 
     protected $fillable = ['name', 'email', 'phone', 'password', 'role', 'is_active'];
@@ -47,7 +48,7 @@ class User extends Authenticatable
     }
 
     /** Roles an administrator can create from the Team screen. */
-    public const TEAM_ROLES = [self::STAFF, self::MANAGER, self::OFFICER];
+    public const TEAM_ROLES = [self::STAFF, self::MANAGER, self::OFFICER, self::ACCOUNTS];
 
     /** Route name of this user's panel landing page (admin.dashboard, staff.dashboard, customer.dashboard). */
     public function homeRoute(): string

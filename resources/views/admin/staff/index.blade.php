@@ -10,7 +10,7 @@
         <tbody>
         @forelse ($staff as $u)
             <tr>
-                <td><b>{{ $u->name }}</b></td><td>{{ ['manager' => 'Onboarding manager', 'officer' => 'Acquirer officer'][$u->role] ?? 'Staff' }}</td><td>{{ $u->email }}</td><td>{{ $u->phone ?: '—' }}</td>
+                <td><b>{{ $u->name }}</b></td><td>{{ ['manager' => 'Onboarding manager', 'officer' => 'Acquirer officer', 'accounts' => 'Accounts manager'][$u->role] ?? 'Staff' }}</td><td>{{ $u->email }}</td><td>{{ $u->phone ?: '—' }}</td>
                 <td><x-badge :status="$u->is_active ? 'active' : 'disabled'" /></td>
                 <td class="small">{{ $u->created_at->format('d M Y') }}</td>
                 <td class="right">

@@ -12,7 +12,7 @@
     </form>
     <div class="tw">
     <table>
-        <thead><tr><th>Paid at</th><th>Reference</th><th>Channel</th><th>Payer</th><th>Status</th><th class="num">Amount</th><th class="num">MDR</th><th class="num">Net</th><th>Settled</th></tr></thead>
+        <thead><tr><th>Paid at</th><th>Reference</th><th>Channel</th><th>Payer</th><th>Status</th><th class="num">Amount</th><th class="num">MDR</th><th class="num">Net</th><th>Settled</th><th></th></tr></thead>
         <tbody>
         @forelse ($transactions as $t)
             <tr>
@@ -22,9 +22,14 @@
                 <td><x-badge :status="$t->status" /></td>
                 <td class="num">৳{{ number_format($t->amount, 2) }}</td><td class="num">৳{{ number_format($t->mdr_amount, 2) }}</td><td class="num">৳{{ number_format($t->net_amount, 2) }}</td>
                 <td class="small">{{ $t->settlement_id ? 'Yes' : ($t->status === 'success' ? 'Not yet' : '—') }}</td>
+                <td class="right">
+                    @if ($t->status === 'success' && $t->paid_at?->gte(now()->subDays(config('bangla_qr.refunds.window_days'))) && (float) $t->amount - (float) ($t->refunded_sum ?? 0) > 0)
+                        <a class="btn ghost sm" href="{{ route('customer.refunds.create', ['transaction' => $t->id]) }}">Refund</a>
+                    @endif
+                </td>
             </tr>
         @empty
-            <tr><td colspan="9" class="empty">No transactions match.</td></tr>
+            <tr><td colspan="10" class="empty">No transactions match.</td></tr>
         @endforelse
         </tbody>
     </table>

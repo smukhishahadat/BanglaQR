@@ -36,6 +36,11 @@ class Transaction extends Model
         return $this->belongsTo(QrCode::class);
     }
 
+    public function refunds(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
     public function settlement(): BelongsTo
     {
         return $this->belongsTo(Settlement::class);

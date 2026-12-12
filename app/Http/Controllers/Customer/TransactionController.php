@@ -16,7 +16,7 @@ class TransactionController extends CustomerController
         $query = $merchant->transactions()->filter($filters);
 
         return view('customer.transactions', [
-            'transactions' => (clone $query)->latest('paid_at')->paginate(20)->withQueryString(),
+            'transactions' => (clone $query)->withSum(['refunds as refunded_sum' => fn ($q) => $q->where('status', '!=', 'rejected')], 'amount')->latest('paid_at')->paginate(20)->withQueryString(),
             'totals' => [
                 'amount' => (float) (clone $query)->successful()->sum('amount'),
                 'mdr' => (float) (clone $query)->successful()->sum('mdr_amount'),

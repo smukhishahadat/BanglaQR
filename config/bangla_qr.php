@@ -19,6 +19,11 @@ return [
 
     'default_mdr' => 1.50,
 
+    'refunds' => [
+        'window_days' => 30,     // refunds must be requested within this many days of payment
+        'return_mdr' => true,    // give the merchant back the MDR share on refunded amounts
+    ],
+
     // Acquirer Officer exception thresholds.
     'risk' => [
         'failure_rate_pct' => 30,   // flag merchants whose failed share is at or above this
