@@ -19,6 +19,12 @@ return [
 
     'default_mdr' => 1.50,
 
+    // Third-party API.
+    'partner' => [
+        'default_expiry_minutes' => 30,   // dynamic QR codes created through the API expire after this unless told otherwise
+        'max_amount' => 500000,
+    ],
+
     'refunds' => [
         'window_days' => 30,     // refunds must be requested within this many days of payment
         'return_mdr' => true,    // give the merchant back the MDR share on refunded amounts

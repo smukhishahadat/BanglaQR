@@ -11,7 +11,7 @@
         <tbody>
         @forelse ($qrCodes as $qr)
             <tr>
-                <td><a href="{{ route('customer.qr.show', $qr) }}"><b>{{ $qr->label }}</b></a></td>
+                <td><a href="{{ route('customer.qr.show', $qr) }}"><b>{{ $qr->label }}</b></a>@if ($qr->apiClient)<div class="small muted">Created by {{ $qr->apiClient->name }} (API)</div>@endif</td>
                 <td>{{ ucfirst($qr->type) }}</td>
                 <td class="mono">{{ $qr->reference ?: '—' }}</td>
                 <td class="num">{{ $qr->amount ? '৳'.number_format($qr->amount, 2) : 'Payer enters' }}</td>

@@ -1,0 +1,271 @@
+openapi: 3.0.3
+info:
+  title: Bangla QR Partner API
+  version: 1.0.0
+  description: Create Bangla QR codes for linked merchants and receive payment webhooks. See docs/partner-api.md.
+servers:
+  - url: https://your-host/api/partner/v1
+security:
+  - bearerAuth: []
+paths:
+  /merchants:
+    get:
+      summary: Merchants this client is linked to
+      operationId: listMerchants
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Merchant' }
+        default: { $ref: '#/components/responses/Error' }
+  /qr:
+    post:
+      summary: Create a QR code
+      operationId: createQr
+      parameters:
+        - in: query
+          name: include
+          schema: { type: string, enum: [svg] }
+          description: Add image_svg to the response.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateQr' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QrCode' }
+        '200':
+          description: Idempotent replay of an earlier request with the same external_ref.
+          headers:
+            Idempotent-Replay: { schema: { type: string, example: 'true' } }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QrCode' }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      summary: List QR codes created by this client
+      operationId: listQr
+      parameters:
+        - { in: query, name: merchant_code, schema: { type: string } }
+        - { in: query, name: external_ref, schema: { type: string } }
+        - { in: query, name: type, schema: { type: string, enum: [static, dynamic] } }
+        - { in: query, name: status, schema: { type: string, enum: [active, used, disabled, expired] } }
+        - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/QrCode' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        default: { $ref: '#/components/responses/Error' }
+  /qr/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    get:
+      summary: Get one QR code (includes payment once paid)
+      operationId: getQr
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - $ref: '#/components/schemas/QrCode'
+                      - type: object
+                        properties:
+                          payment:
+                            nullable: true
+                            type: object
+                            properties:
+                              txn_ref: { type: string }
+                              amount: { type: string }
+                              channel: { type: string }
+                              paid_at: { type: string, format: date-time }
+        default: { $ref: '#/components/responses/Error' }
+  /qr/{id}/image:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+      - { in: query, name: size, schema: { type: integer, minimum: 128, maximum: 1024, default: 320 } }
+    get:
+      summary: QR code image (SVG)
+      operationId: getQrImage
+      responses:
+        '200':
+          description: SVG image
+          content:
+            image/svg+xml:
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+  /qr/{id}/disable:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    post:
+      summary: Disable a QR code
+      operationId: disableQr
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/QrCode' }
+        default: { $ref: '#/components/responses/Error' }
+  /transactions:
+    get:
+      summary: Payments made on this client's QR codes
+      operationId: listTransactions
+      parameters:
+        - { in: query, name: merchant_code, schema: { type: string } }
+        - { in: query, name: qr_id, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string, enum: [success, failed] } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Transaction' }
+                  meta: { $ref: '#/components/schemas/Meta' }
+        default: { $ref: '#/components/responses/Error' }
+webhooks:
+  payment:
+    post:
+      summary: Payment event on a dynamic QR code you created
+      description: |
+        Signed with `X-BQR-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`.
+        Respond 2xx within 10 seconds. Deduplicate on the event id.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WebhookEvent' }
+      responses:
+        '200': { description: Acknowledged }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [unauthenticated, invalid_api_key, ip_not_allowed, insufficient_scope, merchant_not_linked, not_found, merchant_not_active, external_ref_conflict, qr_already_used, validation_failed, rate_limited]
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+    Meta:
+      type: object
+      properties:
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        last_page: { type: integer }
+    Merchant:
+      type: object
+      properties:
+        merchant_code: { type: string, example: BQ12345678 }
+        business_name: { type: string }
+        city: { type: string }
+        status: { type: string, enum: [pending, approved, rejected, suspended] }
+        can_issue_qr: { type: boolean }
+    CreateQr:
+      type: object
+      required: [merchant_code, type, label]
+      properties:
+        merchant_code: { type: string, example: BQ12345678 }
+        type: { type: string, enum: [static, dynamic] }
+        label: { type: string, maxLength: 80, example: Order 1042 }
+        amount: { type: number, minimum: 1, maximum: 500000, description: Required for dynamic, not allowed for static. }
+        expires_in: { type: integer, minimum: 1, maximum: 10080, default: 30, description: Minutes. Dynamic only. }
+        external_ref: { type: string, maxLength: 64, pattern: '^[A-Za-z0-9._:\-]+$', description: Your own ID. Makes the call idempotent. }
+    QrCode:
+      type: object
+      properties:
+        id: { type: string, example: 01j9z3k6m8q4v2x7c5b1n0a9rt }
+        type: { type: string, enum: [static, dynamic] }
+        merchant_code: { type: string }
+        label: { type: string }
+        external_ref: { type: string, nullable: true }
+        reference: { type: string, nullable: true, description: Bill reference embedded in dynamic QR codes. }
+        amount: { type: string, nullable: true, example: '1250.00' }
+        currency: { type: string, example: BDT }
+        status: { type: string, enum: [active, used, disabled, expired] }
+        expires_at: { type: string, format: date-time, nullable: true }
+        payload: { type: string, description: The Bangla QR (EMV) string to render as a QR code. }
+        image_url: { type: string, format: uri }
+        image_svg: { type: string, description: Only with include=svg. }
+        created_at: { type: string, format: date-time }
+    Transaction:
+      type: object
+      properties:
+        txn_ref: { type: string }
+        qr_id: { type: string }
+        external_ref: { type: string, nullable: true }
+        merchant_code: { type: string }
+        amount: { type: string }
+        currency: { type: string }
+        channel: { type: string }
+        status: { type: string, enum: [success, failed] }
+        paid_at: { type: string, format: date-time }
+    WebhookEvent:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [payment.succeeded, payment.failed] }
+        created_at: { type: string, format: date-time }
+        data:
+          type: object
+          properties:
+            qr_id: { type: string }
+            external_ref: { type: string, nullable: true }
+            merchant_code: { type: string }
+            txn_ref: { type: string }
+            amount: { type: string }
+            currency: { type: string }
+            channel: { type: string }
+            status: { type: string }
+            paid_at: { type: string, format: date-time }

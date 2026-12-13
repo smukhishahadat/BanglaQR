@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer;
 
 use App\Models\QrCode;
 use App\Services\BanglaQrGenerator;
+use App\Services\QrIssuer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,7 +20,7 @@ class QrCodeController extends CustomerController
 
         return view('customer.qr.index', [
             'merchant' => $merchant,
-            'qrCodes' => $merchant->qrCodes()->latest()->paginate(12),
+            'qrCodes' => $merchant->qrCodes()->with('apiClient:id,name')->latest()->paginate(12),
         ]);
     }
 
@@ -28,7 +29,7 @@ class QrCodeController extends CustomerController
         return view('customer.qr.create', ['merchant' => $this->merchant($request)]);
     }
 
-    public function store(Request $request, BanglaQrGenerator $generator): RedirectResponse
+    public function store(Request $request, QrIssuer $issuer): RedirectResponse
     {
         $merchant = $this->merchant($request);
 
@@ -44,19 +45,11 @@ class QrCodeController extends CustomerController
             'expires_in' => ['nullable', 'integer', 'min:1', 'max:10080'],
         ]);
 
-        $dynamic = $data['type'] === QrCode::TYPE_DYNAMIC;
-        $reference = $dynamic ? 'INV'.strtoupper(Str::random(10)) : null;
-        $amount = $dynamic ? round((float) $data['amount'], 2) : null;
-
-        $qr = $merchant->qrCodes()->create([
-            'type' => $data['type'],
-            'label' => $data['label'],
-            'reference' => $reference,
-            'amount' => $amount,
-            'payload' => $generator->build($merchant, $amount, $reference),
-            'status' => QrCode::ACTIVE,
-            'expires_at' => $dynamic && ! empty($data['expires_in']) ? now()->addMinutes((int) $data['expires_in']) : null,
-        ]);
+        $qr = $issuer->issue(
+            $merchant, $data['type'], $data['label'],
+            isset($data['amount']) ? (float) $data['amount'] : null,
+            isset($data['expires_in']) ? (int) $data['expires_in'] : null,
+        );
 
         return redirect()->route('customer.qr.show', $qr)->with('status', 'QR code created.');
     }

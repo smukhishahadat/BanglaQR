@@ -2,7 +2,7 @@
     $user = auth()->user();
     $role = $user->role;
     $nav = match ($role) {
-        'admin' => [['dashboard', 'Dashboard', 'dashboard'], ['onboarding.*', 'Onboard merchant', 'onboarding.index'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['staff.*', 'Staff', 'staff.index']],
+        'admin' => [['dashboard', 'Dashboard', 'dashboard'], ['onboarding.*', 'Onboard merchant', 'onboarding.index'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['api-clients.*', 'API clients', 'api-clients.index'], ['staff.*', 'Staff', 'staff.index']],
         'staff' => [['dashboard', 'Dashboard', 'dashboard'], ['onboarding.*', 'Onboard merchant', 'onboarding.index'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['settlements.*', 'Settlements', 'settlements.index']],
         'officer' => [['dashboard', 'Dashboard', 'dashboard'], ['exceptions.*', 'Exceptions', 'exceptions.index'], ['merchants.*', 'Merchants', 'merchants.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['settlements.*', 'Settlements', 'settlements.index']],
         'accounts' => [['dashboard', 'Dashboard', 'dashboard'], ['settlements.*', 'Settlements', 'settlements.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['merchants.*', 'Merchants', 'merchants.index']],

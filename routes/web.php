@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ApiClientController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Backoffice\DashboardController;
@@ -85,6 +86,16 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('merchants/{merchant}/mdr', [MerchantController::class, 'updateMdr'])->name('merchants.mdr');
     Route::post('merchants/{merchant}/simulate', [MerchantController::class, 'simulate'])->name('merchants.simulate');
     Route::post('settlements/generate', [SettlementController::class, 'generate'])->name('settlements.generate');
+
+    Route::get('api-clients', [ApiClientController::class, 'index'])->name('api-clients.index');
+    Route::get('api-clients/create', [ApiClientController::class, 'create'])->name('api-clients.create');
+    Route::post('api-clients', [ApiClientController::class, 'store'])->name('api-clients.store');
+    Route::get('api-clients/{apiClient}', [ApiClientController::class, 'show'])->name('api-clients.show');
+    Route::get('api-clients/{apiClient}/edit', [ApiClientController::class, 'edit'])->name('api-clients.edit');
+    Route::put('api-clients/{apiClient}', [ApiClientController::class, 'update'])->name('api-clients.update');
+    Route::post('api-clients/{apiClient}/rotate', [ApiClientController::class, 'rotate'])->name('api-clients.rotate');
+    Route::patch('api-clients/{apiClient}/toggle', [ApiClientController::class, 'toggle'])->name('api-clients.toggle');
+    Route::post('api-clients/{apiClient}/deliveries/{delivery}/resend', [ApiClientController::class, 'resend'])->name('api-clients.deliveries.resend');
 
     Route::get('staff', [StaffController::class, 'index'])->name('staff.index');
     Route::get('staff/create', [StaffController::class, 'create'])->name('staff.create');

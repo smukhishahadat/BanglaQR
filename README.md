@@ -2,7 +2,7 @@
 
 An acquirer-side back office and merchant portal for Bangla QR payments: onboard merchants, issue
 static and dynamic EMVCo-style QR codes, ingest payment notifications from your PSP / switch,
-calculate MDR, and settle merchants to their bank accounts.
+calculate MDR, settle merchants to their bank accounts, and let third parties create QR codes through an API.
 
 ## Panels
 
@@ -13,6 +13,7 @@ calculate MDR, and settle merchants to their bank accounts.
 | Onboarding manager | `/manager` | Onboarding managers | Run the application pipeline: SLA-aware queue, bulk or single assignment to staff reviewers, KYC checklist, request more information from the merchant, approve with an MDR (within a configured range), reject with a reason, or send a dashboard-onboarded application back to its maker, full audit timeline, team workload and approval metrics |
 | Acquirer officer | `/officer` | Acquiring operations | Exception monitoring (failure-rate spikes, high-value payments, 7/14/30-day windows), suspend / reactivate merchants, generate settlement batches and record payouts, transaction search with minimum-amount filter and CSV export |
 | Accounts manager | `/accounts` | Finance | Approve, hold and pay settlements (with a bank payout file), decide and complete refunds, see what is owed to merchants and payers |
+| API clients (admin) | `/admin/api-clients` | Integrations | Create API keys for third parties, link them to merchants, set permissions, IP allow-list, rate limit and webhook |
 | Customer | `/customer` | Merchants | Business and bank profile, create / print / download QR codes, transactions, settlement statements |
 
 Merchants either self-register at `/register` or are onboarded by staff through the dashboard; either way the onboarding manager works the queue (see *Maker-checker onboarding* below).
@@ -151,6 +152,37 @@ php artisan db:seed --class=AccountsDemoSeeder
 ```
 
 This adds `accounts@bangla-qr.test` (password `password`), sample refunds in each state, and puts one existing pending settlement to approved and another on hold. **Behaviour change:** officers and staff can no longer mark settlements as paid; use the accounts login (or admin).
+
+## Third-party API
+
+Third parties (marketplaces, ERPs, POS vendors, PSPs) create Bangla QR codes for merchants through a REST API under `/api/partner/v1`.
+
+* **Access** is managed by an admin under *API clients*: a bearer key (shown once, stored as a SHA-256 hash), permissions (`qr:create`, `qr:read`, `qr:disable`, `transactions:read`, `merchants:read`), the merchants the client is linked to, an optional IP allow-list, a per-minute rate limit and a webhook URL.
+* **Create a QR**: `POST /api/partner/v1/qr` with `merchant_code`, `type` (`static` or `dynamic`), `label`, and for dynamic `amount` / `expires_in`. The response carries the Bangla QR `payload`, an SVG `image_url`, the bill `reference` and status. An `external_ref` makes retries idempotent.
+* **Also**: list and fetch QR codes, download the image, disable a QR, list the client's payments and linked merchants.
+* **Webhooks**: `payment.succeeded` / `payment.failed` for payments on dynamic QR codes the client created, HMAC-signed (`X-BQR-Signature`), queued with retries and a delivery log with *Resend* in the admin. **Run a worker:** `php artisan queue:work`.
+* **Isolation**: a client only sees and controls QR codes it created, and only for linked, approved merchants. Merchants see "Created by <client> (API)" in their QR list.
+* **Docs**: `docs/partner-api.md` (guide, error codes, signature verification in PHP / Node / Python) and `public/openapi/partner-api.yaml` (OpenAPI 3, import into Postman). The spec is also served at `/openapi/partner-api.yaml`.
+
+Quick check after install: the seeder prints a demo key (`Demo Marketplace`) once. Then
+
+```
+curl -H "Authorization: Bearer <key>" http://127.0.0.1:8000/api/partner/v1/merchants
+```
+
+Limits to know about: payments on **static** QR codes can't be attributed to a client (the scheme doesn't say which printed code was scanned), so webhooks cover dynamic QR codes and static payments are reconciled by the merchant. There is no sandbox environment; use a test merchant.
+
+### Adding the partner API to an existing install
+
+Copy `overlay/*` over your project, then:
+
+```
+php artisan migrate
+php artisan db:seed --class=PartnerApiDemoSeeder
+php artisan queue:work
+```
+
+The migration gives existing QR codes a public id. Nothing else about existing QR codes changes.
 
 ## How the money flows
 

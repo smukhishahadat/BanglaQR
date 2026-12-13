@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class QrCode extends Model
 {
@@ -14,11 +16,28 @@ class QrCode extends Model
     public const USED = 'used';
     public const DISABLED = 'disabled';
 
-    protected $fillable = ['merchant_id', 'type', 'label', 'reference', 'amount', 'payload', 'status', 'expires_at'];
+    protected $fillable = ['public_id', 'merchant_id', 'api_client_id', 'external_ref', 'type', 'label', 'reference', 'amount', 'payload', 'status', 'expires_at'];
 
     protected function casts(): array
     {
         return ['amount' => 'decimal:2', 'expires_at' => 'datetime'];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (QrCode $qr) {
+            $qr->public_id ??= (string) Str::ulid();
+        });
+    }
+
+    public function apiClient(): BelongsTo
+    {
+        return $this->belongsTo(ApiClient::class);
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class);
     }
 
     public function merchant(): BelongsTo

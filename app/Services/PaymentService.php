@@ -36,7 +36,7 @@ class PaymentService
         $status = $data['status'] ?? Transaction::SUCCESS;
         $amount = round((float) $data['amount'], 2);
 
-        return DB::transaction(function () use ($merchant, $data, $status, $amount) {
+        $txn = DB::transaction(function () use ($merchant, $data, $status, $amount) {
             $qr = $this->resolveQr($merchant, $data);
 
             if ($qr && $status === Transaction::SUCCESS && $qr->type === QrCode::TYPE_DYNAMIC) {
@@ -75,6 +75,15 @@ class PaymentService
 
             return $txn;
         });
+
+        // Tell the partner that created the QR code. A webhook problem must never undo a recorded payment.
+        try {
+            app(PartnerWebhooks::class)->paymentEvent($txn);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $txn;
     }
 
     private function resolveQr(Merchant $merchant, array $data): ?QrCode
