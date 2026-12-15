@@ -58,6 +58,8 @@ class PaymentService
                 'psp_ref' => $data['psp_ref'],
                 'merchant_id' => $merchant->id,
                 'qr_code_id' => $qr?->id,
+                'customer_id' => $data['customer_id'] ?? null,
+                'payment_account_id' => $data['payment_account_id'] ?? null,
                 'amount' => $amount,
                 'mdr_amount' => $mdr,
                 'net_amount' => $ok ? round($amount - $mdr, 2) : 0,

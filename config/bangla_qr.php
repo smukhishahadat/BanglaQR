@@ -19,6 +19,39 @@ return [
 
     'default_mdr' => 1.50,
 
+    // How payment channels are grouped in tables ("Source" column).
+    'sources' => [
+        'bkash' => 'Mobile wallet', 'nagad' => 'Mobile wallet', 'rocket' => 'Mobile wallet', 'upay' => 'Mobile wallet',
+        'bank_app' => 'Bank app', 'card' => 'Card',
+    ],
+
+    // Customer portal (people who pay).
+    'customer' => [
+        'default_monthly_limit' => 50000,
+        'default_per_payment_limit' => 20000,
+        'max_monthly_limit' => 1000000,
+        'max_accounts' => 5,
+        'dispute_window_days' => 60,
+        'pin_max_attempts' => 5,
+        'pin_lock_minutes' => 15,
+        // Account verification needs an SMS / issuer integration. Until that exists, "demo" shows the code on screen.
+        'demo_verification' => (bool) env('BQR_DEMO_VERIFY', env('APP_ENV') !== 'production'),
+        'wallets' => ['bkash' => 'bKash', 'nagad' => 'Nagad', 'rocket' => 'Rocket', 'upay' => 'Upay'],
+    ],
+
+    // Merchant category code -> the spending category a customer sees. Anything else is "Other".
+    'categories' => ['5411' => 'Groceries', '5812' => 'Food & dining', '5814' => 'Food & dining', '4111' => 'Transport', '4121' => 'Transport'],
+
+    'dispute_reasons' => [
+        'unauthorised' => 'I did not make this payment',
+        'duplicate' => 'I was charged twice',
+        'not_received' => 'I did not get what I paid for',
+        'wrong_amount' => 'The amount is wrong',
+        'other' => 'Something else',
+    ],
+
+    'support' => ['phone' => env('BQR_SUPPORT_PHONE'), 'email' => env('BQR_SUPPORT_EMAIL'), 'hours' => env('BQR_SUPPORT_HOURS')],
+
     // Third-party API.
     'partner' => [
         'default_expiry_minutes' => 30,   // dynamic QR codes created through the API expire after this unless told otherwise
@@ -58,6 +91,8 @@ return [
         '5732' => 'Electronics',
         '5912' => 'Pharmacies',
         '5942' => 'Book stores',
+        '4111' => 'Local transport',
+        '4121' => 'Taxis & ride-hailing',
         '4814' => 'Telecom services',
         '8211' => 'Schools',
         '8299' => 'Education & training',

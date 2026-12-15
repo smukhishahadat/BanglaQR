@@ -50,7 +50,7 @@ class OnboardingController extends Controller
         $merchant = DB::transaction(function () use ($data, $by) {
             $user = User::create([
                 'name' => $data['owner_name'], 'email' => $data['email'], 'phone' => $data['phone'] ?? null,
-                'password' => $data['password'], 'role' => User::CUSTOMER,
+                'password' => $data['password'], 'role' => User::MERCHANT,
             ]);
 
             $merchant = $user->merchant()->create($this->merchantFields($data) + [

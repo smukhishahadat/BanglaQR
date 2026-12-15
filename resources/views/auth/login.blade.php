@@ -12,8 +12,8 @@
         </div>
         <button class="btn" style="width:100%">Sign in</button>
     </form>
-    <p style="margin-top:18px">New business? <a href="{{ route('register') }}">Apply for a merchant account</a></p>
+    <p style="margin-top:18px">New here? <a href="{{ route('register.customer') }}">Create a customer account</a> · Own a business? <a href="{{ route('register') }}">Apply as a merchant</a></p>
     @if (app()->environment('local'))
-        <div class="demo">Demo logins (password <code>password</code>): <code>admin@bangla-qr.test</code> · <code>staff@bangla-qr.test</code> · <code>merchant@bangla-qr.test</code></div>
+        <div class="demo">Demo logins (password <code>password</code>): <code>admin@bangla-qr.test</code> · <code>staff@bangla-qr.test</code> · <code>merchant@bangla-qr.test</code> · <code>customer@bangla-qr.test</code></div>
     @endif
 @endsection

@@ -14,7 +14,8 @@ calculate MDR, settle merchants to their bank accounts, and let third parties cr
 | Acquirer officer | `/officer` | Acquiring operations | Exception monitoring (failure-rate spikes, high-value payments, 7/14/30-day windows), suspend / reactivate merchants, generate settlement batches and record payouts, transaction search with minimum-amount filter and CSV export |
 | Accounts manager | `/accounts` | Finance | Approve, hold and pay settlements (with a bank payout file), decide and complete refunds, see what is owed to merchants and payers |
 | API clients (admin) | `/admin/api-clients` | Integrations | Create API keys for third parties, link them to merchants, set permissions, IP allow-list, rate limit and webhook |
-| Customer | `/customer` | Merchants | Business and bank profile, create / print / download QR codes, transactions, settlement statements |
+| Merchant | `/merchant` | Merchants (business owners) | Business and bank profile, create / print / download QR codes, transactions, settlement statements, refunds |
+| Customer | `/customer` | People who pay | Scan & Pay, payment history and statements, saved merchants, linked wallets and banks, limits and PIN, disputes, support |
 
 Merchants either self-register at `/register` or are onboarded by staff through the dashboard; either way the onboarding manager works the queue (see *Maker-checker onboarding* below).
 
@@ -130,7 +131,7 @@ Generate batch  ------------->    Approve (not the person who generated it)
 * Approval and payment are refused for a suspended merchant or one with no bank account on file.
 * Staff and officers can see settlements but have no approve or pay routes.
 
-**Refunds**: requested by the merchant (from their transactions) or raised by staff, officers or admins on a customer's behalf.
+**Refunds**: requested by the merchant (from their transactions) or raised by staff, officers or admins on a merchant's behalf.
 
 ```
 Requested -> Approved -> Refunded (payer paid back through the PSP, reference recorded)
@@ -152,6 +153,55 @@ php artisan db:seed --class=AccountsDemoSeeder
 ```
 
 This adds `accounts@bangla-qr.test` (password `password`), sample refunds in each state, and puts one existing pending settlement to approved and another on hold. **Behaviour change:** officers and staff can no longer mark settlements as paid; use the accounts login (or admin).
+
+## Customer portal (people who pay)
+
+> **Naming:** "Customer" means the person who pays. Business owners are **Merchants** (`/merchant`). Earlier versions called merchant owners "customers"; the migration `2026_01_07_…` renames those accounts' role to `merchant` automatically, and the URL moves from `/customer` to `/merchant`.
+
+Customers sign up at `/register/customer` (or sign in with `customer@bangla-qr.test` / `password`, demo PIN `1234`).
+
+* **Home**: spent this month against the limit, payments made, linked accounts, open disputes, spending by category (groceries, food & dining, transport, other, from the merchant's category code), linked accounts and recent payments.
+* **Scan & Pay**: camera scan (browsers with `BarcodeDetector`: recent Chrome, Edge, Safari), photo upload, or typing a QR ID. It accepts the raw Bangla QR string, `BQR-0012841`, a bill reference (`INV…`) or a QR's public id. A bill QR has a fixed amount and can be paid once; a static QR asks for the amount. Payment needs a verified account and the PIN.
+* **Payment history & statements**: filter by month, status or merchant; receipts; a monthly statement to print or download as CSV.
+* **Saved merchants**: save from a receipt, pay again without scanning.
+* **Linked accounts**: wallets (bKash, Nagad, Rocket, Upay) and bank accounts. Only the last four digits are stored. A new account is verified with a one-time code before it can be paid from. Up to 5 accounts; one default.
+* **Limits & security**: monthly and per-payment limits (changing them needs the PIN), a 4 to 6 digit PIN (five wrong tries lock payments for 15 minutes), pause all payments, change password.
+* **Disputes**: report a completed payment within 60 days. Staff, officers, accounts or admins work them in the back office (*Disputes* in the menu): take into review, **uphold and request a refund** (it enters the normal refund workflow, where accounts decides it; the person who raised it cannot approve it), resolve without a refund, or reject. The customer sees the outcome and the refund status.
+
+**Two things to know before going live.**
+
+1. *Scan & Pay simulates the issuer.* It records the payment the way the switch's callback would. It does not move money from a real wallet or bank. A production deployment would call the issuer in `App\Services\CustomerPaymentService` and record the payment only on confirmation.
+2. *Account verification needs an SMS or issuer integration.* With `BQR_DEMO_VERIFY=true` (the default outside production) the one-time code is shown on screen. With it off, new accounts cannot be verified. Support contact details come from `BQR_SUPPORT_PHONE`, `BQR_SUPPORT_EMAIL` and `BQR_SUPPORT_HOURS`.
+
+Not built: merchant-side visibility of disputes, a support ticket inbox, and push or SMS notifications.
+
+### Updating an existing install
+
+Copy `overlay/*` over your project, then:
+
+```
+php artisan migrate
+php artisan db:seed --class=CustomerDemoSeeder
+```
+
+The migration converts existing merchant owners from role `customer` to `merchant`. **Anyone with a bookmark to `/customer` as a merchant must use `/merchant` now.**
+
+## Admin portal
+
+The shell follows the design mockup and is shared by every panel (each role only sees its own menu).
+
+* **Sidebar**: grouped as Payments (Transactions, QR codes, Settlements, Refunds), Merchants (All merchants, Onboarding) and System (Reports, Users & roles, API clients, Audit log).
+* **Top bar**: global search (merchants, QR IDs like `BQR-0012841`, transaction references), today's date, a **system status** pill and the user menu with sign-out. The pill is real: it turns amber ("Needs attention") when queued jobs have been waiting over 10 minutes, queue jobs failed in the last hour, or partner webhooks failed in the last hour. Hover it for the reason.
+* **Dashboard** (admin and staff): five KPIs for the chosen period (7, 14 or 30 days) with change against the previous period, a daily volume chart, a preview of the latest static QR with Download and Print, recent transactions, and alerts that link to the thing that needs attention. *Export* downloads the period's transactions as CSV; *Generate QR* issues a QR for an approved merchant.
+* **QR codes**: every QR across all merchants (portal, dashboard and partner API), searchable by `BQR-` ID, merchant, label or reference; detail page with SVG download and print. Admin and staff can issue; admin and officer can disable.
+* **Reports** (admin): volume, success rate, average payment, MDR, refunds and payouts for any date range, with breakdowns by channel, top merchants and day, and a per-merchant CSV.
+* **Audit log** (admin): who changed what. Merchant decisions and MDR changes, settlement generation, approval, hold and payout, refund requests and decisions, API client creation, key rotation and revocation, user creation and (de)activation, QR disablement, and sign-ins and failures. It is recorded by model observers, so it catches every path, never stores secrets (a rotated API key is logged as "rotated"), and can't block the action it records.
+
+Not built: the mockup also shows **Terminals** and **Settings**. The system has no terminal model and no editable settings store, so they are left out of the menu rather than linking to empty pages. The "Pending settlement" card shows how many batches await approval where the mockup shows the next run time, because settlements are generated by an officer rather than on a schedule.
+
+### Updating an existing install
+
+Copy `overlay/*` over your project, then `php artisan migrate` (adds the audit log table). No seeder is needed.
 
 ## Third-party API
 
@@ -223,9 +273,9 @@ X-Signature: <hex HMAC-SHA256 of the raw request body, key = BQR_PSP_SECRET>
 
 ```
 app/Services/        BanglaQrGenerator, PaymentService, SettlementService
-app/Http/Controllers Auth/ Admin/ Backoffice/ (shared by admin+staff) Customer/ Api/
-app/Http/Middleware  RoleMiddleware (role:admin|staff|customer), VerifyPspSignature
-routes/web.php       /admin, /staff share one route set; /customer separate
+app/Http/Controllers Auth/ Admin/ Backoffice/ (shared by admin+staff) MerchantPortal/ Customer/ Api/
+app/Http/Middleware  RoleMiddleware (role:admin|staff|merchant|customer), VerifyPspSignature
+routes/web.php       /admin, /staff share one route set; /merchant and /customer separate
 routes/api.php       PSP callback
 tests/               QR generator, role access, merchant workflow, callback + settlement
 ```

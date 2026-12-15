@@ -28,7 +28,7 @@ class MakerCheckerDemoSeeder extends Seeder
 
         foreach ($apps as [$business, $owner, $mcc, $stage, $hours]) {
             $slug = strtolower(strtok($business, ' ')).'.'.strtolower(explode(' ', $business)[1] ?? 'shop');
-            $user = User::create(['name' => $owner, 'email' => "{$slug}@bangla-qr.test", 'phone' => '0173'.random_int(1000000, 9999999), 'password' => 'password', 'role' => User::CUSTOMER]);
+            $user = User::create(['name' => $owner, 'email' => "{$slug}@bangla-qr.test", 'phone' => '0173'.random_int(1000000, 9999999), 'password' => 'password', 'role' => User::MERCHANT]);
 
             $full = $stage !== 'draft';
             $m = $user->merchant()->create([

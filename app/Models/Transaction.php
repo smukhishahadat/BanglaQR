@@ -12,7 +12,7 @@ class Transaction extends Model
     public const FAILED = 'failed';
 
     protected $fillable = [
-        'psp_ref', 'merchant_id', 'qr_code_id', 'settlement_id', 'amount', 'mdr_amount', 'net_amount',
+        'psp_ref', 'merchant_id', 'qr_code_id', 'customer_id', 'payment_account_id', 'settlement_id', 'amount', 'mdr_amount', 'net_amount',
         'currency', 'channel', 'payer_name', 'payer_account', 'status', 'paid_at',
     ];
 
@@ -34,6 +34,21 @@ class Transaction extends Model
     public function qrCode(): BelongsTo
     {
         return $this->belongsTo(QrCode::class);
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_id');
+    }
+
+    public function paymentAccount(): BelongsTo
+    {
+        return $this->belongsTo(PaymentAccount::class);
+    }
+
+    public function disputes(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Dispute::class);
     }
 
     public function refunds(): \Illuminate\Database\Eloquent\Relations\HasMany

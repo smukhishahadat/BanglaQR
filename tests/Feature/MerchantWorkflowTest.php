@@ -18,11 +18,11 @@ class MerchantWorkflowTest extends TestCase
             'name' => 'Owner', 'email' => 'owner@example.test', 'phone' => '01711111111',
             'password' => 'secret-pass', 'password_confirmation' => 'secret-pass',
             'business_name' => 'New Shop', 'mcc' => '5411', 'city' => 'Dhaka',
-        ])->assertRedirect('/customer');
+        ])->assertRedirect('/merchant');
 
         $this->assertAuthenticated();
         $this->assertSame(Merchant::PENDING, Merchant::firstOrFail()->status);
-        $this->assertSame(User::CUSTOMER, User::firstOrFail()->role);
+        $this->assertSame(User::MERCHANT, User::firstOrFail()->role);
     }
 
     public function test_staff_can_approve_but_not_suspend(): void

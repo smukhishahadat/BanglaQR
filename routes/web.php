@@ -1,16 +1,22 @@
 <?php
 
 use App\Http\Controllers\Admin\ApiClientController;
+use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Backoffice\DashboardController;
+use App\Http\Controllers\Backoffice\DisputeController;
 use App\Http\Controllers\Backoffice\MerchantController;
+use App\Http\Controllers\Customer;
 use App\Http\Controllers\Accounts;
 use App\Http\Controllers\Backoffice\OnboardingController;
+use App\Http\Controllers\Backoffice\QrCodeController;
 use App\Http\Controllers\Backoffice\RefundController;
+use App\Http\Controllers\Backoffice\SearchController;
 use App\Http\Controllers\Backoffice\SettlementController;
 use App\Http\Controllers\Backoffice\TransactionController;
-use App\Http\Controllers\Customer;
+use App\Http\Controllers\MerchantPortal;
 use App\Http\Controllers\Manager;
 use App\Http\Controllers\Officer;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +29,8 @@ Route::middleware('guest')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
     Route::get('register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('register', [AuthController::class, 'register']);
+    Route::get('register/customer', [AuthController::class, 'showRegisterCustomer'])->name('register.customer');
+    Route::post('register/customer', [AuthController::class, 'registerCustomer']);
 });
 Route::post('logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -31,6 +39,13 @@ Route::post('logout', [AuthController::class, 'logout'])->middleware('auth')->na
 | (named admin.*, staff.*, officer.*; URLs /admin/..., /staff/..., /officer/...).
 */
 $backoffice = function () {
+    Route::get('search', SearchController::class)->name('search');
+
+    Route::get('qr', [QrCodeController::class, 'index'])->name('qr.index');
+    Route::get('qr/{qrCode}', [QrCodeController::class, 'show'])->whereNumber('qrCode')->name('qr.show');
+    Route::get('qr/{qrCode}/download', [QrCodeController::class, 'download'])->whereNumber('qrCode')->name('qr.download');
+    Route::patch('qr/{qrCode}/disable', [QrCodeController::class, 'disable'])->whereNumber('qrCode')->name('qr.disable');
+
     Route::get('merchants', [MerchantController::class, 'index'])->name('merchants.index');
     Route::get('merchants/{merchant}', [MerchantController::class, 'show'])->name('merchants.show');
     Route::post('merchants/{merchant}/review', [MerchantController::class, 'review'])->name('merchants.review');
@@ -39,6 +54,16 @@ $backoffice = function () {
     Route::get('transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
 
     Route::get('settlements', [SettlementController::class, 'index'])->name('settlements.index');
+};
+
+/* Customer disputes: worked by admin, staff, officer and accounts. */
+$disputes = function () {
+    Route::get('disputes', [DisputeController::class, 'index'])->name('disputes.index');
+    Route::get('disputes/{dispute}', [DisputeController::class, 'show'])->whereNumber('dispute')->name('disputes.show');
+    Route::post('disputes/{dispute}/review', [DisputeController::class, 'review'])->name('disputes.review');
+    Route::post('disputes/{dispute}/refund', [DisputeController::class, 'refund'])->name('disputes.refund');
+    Route::post('disputes/{dispute}/resolve', [DisputeController::class, 'resolve'])->name('disputes.resolve');
+    Route::post('disputes/{dispute}/reject', [DisputeController::class, 'reject'])->name('disputes.reject');
 };
 
 /* Anyone in the back office can list and raise refunds. */
@@ -66,6 +91,9 @@ $finance = function () {
 | Maker side of merchant onboarding: admin and staff prepare and submit; the manager decides (see the manager routes).
 */
 $maker = function () {
+    Route::get('qr/create', [QrCodeController::class, 'create'])->name('qr.create');
+    Route::post('qr', [QrCodeController::class, 'store'])->name('qr.store');
+
     Route::get('onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
     Route::get('onboarding/create', [OnboardingController::class, 'create'])->name('onboarding.create');
     Route::post('onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
@@ -76,16 +104,21 @@ $maker = function () {
     Route::delete('onboarding/{merchant}', [OnboardingController::class, 'destroy'])->name('onboarding.destroy');
 };
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () use ($backoffice, $maker, $raise, $finance) {
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () use ($backoffice, $maker, $raise, $finance, $disputes) {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     $backoffice();
     $maker();
     $raise();
     $finance();
+    $disputes();
 
     Route::patch('merchants/{merchant}/mdr', [MerchantController::class, 'updateMdr'])->name('merchants.mdr');
     Route::post('merchants/{merchant}/simulate', [MerchantController::class, 'simulate'])->name('merchants.simulate');
     Route::post('settlements/generate', [SettlementController::class, 'generate'])->name('settlements.generate');
+
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
+    Route::get('audit-log', [AuditLogController::class, 'index'])->name('audit.index');
 
     Route::get('api-clients', [ApiClientController::class, 'index'])->name('api-clients.index');
     Route::get('api-clients/create', [ApiClientController::class, 'create'])->name('api-clients.create');
@@ -103,18 +136,20 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('staff/{user}/toggle', [StaffController::class, 'toggle'])->name('staff.toggle');
 });
 
-Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () use ($backoffice, $maker, $raise) {
+Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () use ($backoffice, $maker, $raise, $disputes) {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     $backoffice();
     $maker();
     $raise();
+    $disputes();
 });
 
-Route::middleware(['auth', 'role:officer'])->prefix('officer')->name('officer.')->group(function () use ($backoffice, $raise) {
+Route::middleware(['auth', 'role:officer'])->prefix('officer')->name('officer.')->group(function () use ($backoffice, $raise, $disputes) {
     Route::get('/', [Officer\DashboardController::class, 'index'])->name('dashboard');
     Route::get('exceptions', [Officer\ExceptionController::class, 'index'])->name('exceptions.index');
     $backoffice();
     $raise();
+    $disputes();
 
     Route::post('settlements/generate', [SettlementController::class, 'generate'])->name('settlements.generate');
 });
@@ -131,30 +166,72 @@ Route::middleware(['auth', 'role:manager'])->prefix('manager')->name('manager.')
     Route::post('applications/{merchant}/decide', [Manager\ApplicationController::class, 'decide'])->name('applications.decide');
 });
 
-Route::middleware(['auth', 'role:accounts'])->prefix('accounts')->name('accounts.')->group(function () use ($backoffice, $raise, $finance) {
+Route::middleware(['auth', 'role:accounts'])->prefix('accounts')->name('accounts.')->group(function () use ($backoffice, $raise, $finance, $disputes) {
     Route::get('/', [Accounts\DashboardController::class, 'index'])->name('dashboard');
     $backoffice();
     $raise();
     $finance();
+    $disputes();
 });
 
+Route::middleware(['auth', 'role:merchant'])->prefix('merchant')->name('merchant.')->group(function () {
+    Route::get('/', [MerchantPortal\DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('profile', [MerchantPortal\ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('profile', [MerchantPortal\ProfileController::class, 'update'])->name('profile.update');
+
+    Route::get('qr', [MerchantPortal\QrCodeController::class, 'index'])->name('qr.index');
+    Route::get('qr/create', [MerchantPortal\QrCodeController::class, 'create'])->name('qr.create');
+    Route::post('qr', [MerchantPortal\QrCodeController::class, 'store'])->name('qr.store');
+    Route::get('qr/{qrCode}', [MerchantPortal\QrCodeController::class, 'show'])->name('qr.show');
+    Route::get('qr/{qrCode}/download', [MerchantPortal\QrCodeController::class, 'download'])->name('qr.download');
+    Route::patch('qr/{qrCode}/disable', [MerchantPortal\QrCodeController::class, 'disable'])->name('qr.disable');
+
+    Route::get('transactions', [MerchantPortal\TransactionController::class, 'index'])->name('transactions.index');
+    Route::get('settlements', [MerchantPortal\SettlementController::class, 'index'])->name('settlements.index');
+
+    Route::get('refunds', [MerchantPortal\RefundController::class, 'index'])->name('refunds.index');
+    Route::get('refunds/create', [MerchantPortal\RefundController::class, 'create'])->name('refunds.create');
+    Route::post('refunds', [MerchantPortal\RefundController::class, 'store'])->name('refunds.store');
+});
+
+/* The customer portal: people who pay merchants. */
 Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer.')->group(function () {
     Route::get('/', [Customer\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('search', Customer\SearchController::class)->name('search');
 
-    Route::get('profile', [Customer\ProfileController::class, 'edit'])->name('profile.edit');
-    Route::put('profile', [Customer\ProfileController::class, 'update'])->name('profile.update');
+    Route::get('pay', [Customer\PayController::class, 'index'])->name('pay.index');
+    Route::post('pay/resolve', [Customer\PayController::class, 'resolve'])->name('pay.resolve');
+    Route::get('pay/merchant/{merchant}', [Customer\PayController::class, 'merchant'])->name('pay.merchant');
+    Route::get('pay/confirm', [Customer\PayController::class, 'confirm'])->name('pay.confirm');
+    Route::post('pay', [Customer\PayController::class, 'store'])->middleware('throttle:20,1')->name('pay.store');
 
-    Route::get('qr', [Customer\QrCodeController::class, 'index'])->name('qr.index');
-    Route::get('qr/create', [Customer\QrCodeController::class, 'create'])->name('qr.create');
-    Route::post('qr', [Customer\QrCodeController::class, 'store'])->name('qr.store');
-    Route::get('qr/{qrCode}', [Customer\QrCodeController::class, 'show'])->name('qr.show');
-    Route::get('qr/{qrCode}/download', [Customer\QrCodeController::class, 'download'])->name('qr.download');
-    Route::patch('qr/{qrCode}/disable', [Customer\QrCodeController::class, 'disable'])->name('qr.disable');
+    Route::get('payments', [Customer\PaymentController::class, 'index'])->name('payments.index');
+    Route::get('payments/statement', [Customer\PaymentController::class, 'statement'])->name('payments.statement');
+    Route::get('payments/statement.csv', [Customer\PaymentController::class, 'csv'])->name('payments.statement.csv');
+    Route::get('payments/{transaction}', [Customer\PaymentController::class, 'show'])->whereNumber('transaction')->name('payments.show');
 
-    Route::get('transactions', [Customer\TransactionController::class, 'index'])->name('transactions.index');
-    Route::get('settlements', [Customer\SettlementController::class, 'index'])->name('settlements.index');
+    Route::get('merchants', [Customer\SavedMerchantController::class, 'index'])->name('merchants.index');
+    Route::post('merchants', [Customer\SavedMerchantController::class, 'store'])->name('merchants.store');
+    Route::delete('merchants/{merchant}', [Customer\SavedMerchantController::class, 'destroy'])->name('merchants.destroy');
 
-    Route::get('refunds', [Customer\RefundController::class, 'index'])->name('refunds.index');
-    Route::get('refunds/create', [Customer\RefundController::class, 'create'])->name('refunds.create');
-    Route::post('refunds', [Customer\RefundController::class, 'store'])->name('refunds.store');
+    Route::get('accounts', [Customer\AccountController::class, 'index'])->name('accounts.index');
+    Route::post('accounts', [Customer\AccountController::class, 'store'])->name('accounts.store');
+    Route::post('accounts/{account}/verify', [Customer\AccountController::class, 'verify'])->middleware('throttle:10,1')->name('accounts.verify');
+    Route::post('accounts/{account}/resend', [Customer\AccountController::class, 'resend'])->middleware('throttle:5,1')->name('accounts.resend');
+    Route::patch('accounts/{account}/default', [Customer\AccountController::class, 'makeDefault'])->name('accounts.default');
+    Route::delete('accounts/{account}', [Customer\AccountController::class, 'destroy'])->name('accounts.destroy');
+
+    Route::get('security', [Customer\SecurityController::class, 'index'])->name('security.index');
+    Route::put('security/limits', [Customer\SecurityController::class, 'limits'])->name('security.limits');
+    Route::put('security/pin', [Customer\SecurityController::class, 'pin'])->name('security.pin');
+    Route::post('security/pause', [Customer\SecurityController::class, 'pause'])->name('security.pause');
+    Route::put('security/password', [Customer\SecurityController::class, 'password'])->name('security.password');
+
+    Route::get('disputes', [Customer\DisputeController::class, 'index'])->name('disputes.index');
+    Route::get('disputes/create', [Customer\DisputeController::class, 'create'])->name('disputes.create');
+    Route::post('disputes', [Customer\DisputeController::class, 'store'])->name('disputes.store');
+    Route::get('disputes/{dispute}', [Customer\DisputeController::class, 'show'])->whereNumber('dispute')->name('disputes.show');
+
+    Route::get('support', [Customer\SupportController::class, 'index'])->name('support.index');
 });

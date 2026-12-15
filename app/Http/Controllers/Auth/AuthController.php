@@ -40,7 +40,7 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    /** Public merchant sign-up: creates the customer login plus a pending merchant application. */
+    /** Public merchant sign-up: creates the merchant's login plus a pending merchant application. */
     public function register(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -62,7 +62,7 @@ class AuthController extends Controller
                 'email' => $data['email'],
                 'phone' => $data['phone'],
                 'password' => $data['password'],
-                'role' => User::CUSTOMER,
+                'role' => User::MERCHANT,
             ]);
 
             $merchant = $user->merchant()->create([
@@ -87,8 +87,42 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('customer.dashboard')
+        return redirect()->route('merchant.dashboard')
             ->with('status', 'Application received. Our team will review it shortly.');
+    }
+
+    public function showRegisterCustomer(): View
+    {
+        return view('auth.register-customer');
+    }
+
+    /** Public sign-up for people who pay: a login plus a profile with default limits. They set a PIN and link an account next. */
+    public function registerCustomer(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'phone' => ['required', 'regex:/^[0-9+][0-9 \-]{7,18}$/'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], ['phone.regex' => 'Enter your mobile number using digits only.']);
+
+        $user = DB::transaction(function () use ($data) {
+            $user = User::create([
+                'name' => $data['name'], 'email' => $data['email'], 'phone' => $data['phone'],
+                'password' => $data['password'], 'role' => User::CUSTOMER,
+            ]);
+            $user->profile()->create([
+                'monthly_limit' => config('bangla_qr.customer.default_monthly_limit'),
+                'per_payment_limit' => config('bangla_qr.customer.default_per_payment_limit'),
+            ]);
+
+            return $user;
+        });
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('customer.dashboard')->with('status', 'Welcome! Set a payment PIN and link an account to start paying.');
     }
 
     public function logout(Request $request): RedirectResponse

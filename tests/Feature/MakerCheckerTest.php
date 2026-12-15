@@ -50,7 +50,7 @@ class MakerCheckerTest extends TestCase
         $this->assertSame('dashboard', $m->channel);
         $this->assertSame($staff->id, $m->onboarded_by);
         $this->assertNotNull($m->submitted_at);
-        $this->assertSame(User::CUSTOMER, $m->user->role);
+        $this->assertSame(User::MERCHANT, $m->user->role);
         $this->assertSame(['onboarded', 'submitted'], $m->events()->pluck('type')->sort()->values()->all());
 
         $this->actingAs($this->makeUser(User::MANAGER))->get('/manager/applications')->assertOk()->assertSee('Corner Shop');
@@ -93,7 +93,7 @@ class MakerCheckerTest extends TestCase
         $this->assertSame('1.40', (string) $m->mdr_percent);
         $this->assertSame($manager->id, $m->reviewed_by);
 
-        $this->actingAs($m->user)->post('/customer/qr', ['type' => 'static', 'label' => 'Counter'])->assertSessionHasNoErrors();
+        $this->actingAs($m->user)->post('/merchant/qr', ['type' => 'static', 'label' => 'Counter'])->assertSessionHasNoErrors();
         $this->assertSame(1, QrCode::count());
     }
 
@@ -187,7 +187,7 @@ class MakerCheckerTest extends TestCase
 
     public function test_only_admin_and_staff_can_onboard(): void
     {
-        foreach ([User::MANAGER, User::OFFICER, User::CUSTOMER] as $role) {
+        foreach ([User::MANAGER, User::OFFICER, User::MERCHANT] as $role) {
             $this->actingAs($this->makeUser($role))->get('/staff/onboarding/create')->assertForbidden();
         }
         $this->actingAs($this->makeUser(User::STAFF))->get('/staff/onboarding/create')->assertOk();

@@ -27,7 +27,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($merchants as [$email, $owner, $business, $mcc, $city, $status, $phone]) {
-            $user = User::create(['name' => $owner, 'email' => $email, 'phone' => $phone, 'password' => 'password', 'role' => User::CUSTOMER]);
+            $user = User::create(['name' => $owner, 'email' => $email, 'phone' => $phone, 'password' => 'password', 'role' => User::MERCHANT]);
 
             $merchant = $user->merchant()->create([
                 'business_name' => $business,
@@ -93,5 +93,6 @@ class DatabaseSeeder extends Seeder
         $this->call(MakerCheckerDemoSeeder::class);
         $this->call(AccountsDemoSeeder::class);
         $this->call(PartnerApiDemoSeeder::class);
+        $this->call(CustomerDemoSeeder::class);
     }
 }

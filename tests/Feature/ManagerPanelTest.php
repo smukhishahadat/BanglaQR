@@ -94,9 +94,9 @@ class ManagerPanelTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame(Merchant::INFO_REQUESTED, $m->fresh()->status);
 
-        $this->actingAs($m->user)->get('/customer')->assertOk()->assertSee('Fix your NID number');
+        $this->actingAs($m->user)->get('/merchant')->assertOk()->assertSee('Fix your NID number');
 
-        $this->actingAs($m->user)->put('/customer/profile', [
+        $this->actingAs($m->user)->put('/merchant/profile', [
             'name' => 'Owner', 'phone' => '01711111111', 'business_name' => 'Test Mart', 'mcc' => '5411', 'city' => 'Dhaka', 'nid_no' => '1234567890',
         ])->assertSessionHasNoErrors();
 

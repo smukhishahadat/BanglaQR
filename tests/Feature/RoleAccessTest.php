@@ -15,7 +15,7 @@ class RoleAccessTest extends TestCase
 
     public function test_guests_are_sent_to_login(): void
     {
-        foreach (['/admin', '/staff', '/customer'] as $url) {
+        foreach (['/admin', '/staff', '/merchant'] as $url) {
             $this->get($url)->assertRedirect('/login');
         }
     }
@@ -35,7 +35,7 @@ class RoleAccessTest extends TestCase
         $this->actingAs($staff)->get('/admin')->assertForbidden();
         $this->actingAs($staff)->get('/admin/staff')->assertForbidden();
 
-        $this->actingAs($customer)->get('/customer')->assertOk();
+        $this->actingAs($customer)->get('/merchant')->assertOk();
         $this->actingAs($customer)->get('/admin')->assertForbidden();
         $this->actingAs($customer)->get('/staff/merchants')->assertForbidden();
     }
@@ -66,7 +66,7 @@ class RoleAccessTest extends TestCase
             'payload' => (new BanglaQrGenerator())->build($other),
         ]);
 
-        $this->actingAs($mine->user)->get('/customer/qr/'.$qr->id)->assertNotFound();
+        $this->actingAs($mine->user)->get('/merchant/qr/'.$qr->id)->assertNotFound();
     }
 
     public function test_customer_can_issue_and_view_qr_codes_once_approved(): void
@@ -74,12 +74,12 @@ class RoleAccessTest extends TestCase
         $merchant = $this->makeMerchant();
 
         $this->actingAs($merchant->user)
-            ->post('/customer/qr', ['type' => 'dynamic', 'label' => 'Bill 1', 'amount' => 300, 'expires_in' => 30])
+            ->post('/merchant/qr', ['type' => 'dynamic', 'label' => 'Bill 1', 'amount' => 300, 'expires_in' => 30])
             ->assertRedirect();
 
         $qr = QrCode::firstOrFail();
         $this->assertSame('300.00', (string) $qr->amount);
-        $this->actingAs($merchant->user)->get('/customer/qr/'.$qr->id)->assertOk()->assertSee('<svg', false);
+        $this->actingAs($merchant->user)->get('/merchant/qr/'.$qr->id)->assertOk()->assertSee('<svg', false);
     }
 
     public function test_pending_merchants_cannot_issue_qr_codes(): void
@@ -87,7 +87,7 @@ class RoleAccessTest extends TestCase
         $merchant = $this->makeMerchant('pending');
 
         $this->actingAs($merchant->user)
-            ->post('/customer/qr', ['type' => 'static', 'label' => 'Early'])
+            ->post('/merchant/qr', ['type' => 'static', 'label' => 'Early'])
             ->assertSessionHasErrors('qr');
 
         $this->assertSame(0, QrCode::count());

@@ -31,7 +31,7 @@ class OnboardingDemoSeeder extends Seeder
         foreach ($queue as $i => [$business, $owner, $mcc, $city, $hours, $assigned, $kyc, $status]) {
             $user = User::create([
                 'name' => $owner, 'email' => 'applicant'.($i + 1).'@bangla-qr.test', 'phone' => '0172000000'.($i + 1),
-                'password' => 'password', 'role' => User::CUSTOMER,
+                'password' => 'password', 'role' => User::MERCHANT,
             ]);
 
             $m = $user->merchant()->create([

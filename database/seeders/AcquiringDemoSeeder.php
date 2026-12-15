@@ -50,7 +50,7 @@ class AcquiringDemoSeeder extends Seeder
 
     private function merchant(string $email, string $owner, string $business, string $mcc, string $status, ?User $admin)
     {
-        $user = User::create(['name' => $owner, 'email' => $email, 'phone' => '0172'.random_int(1000000, 9999999), 'password' => 'password', 'role' => User::CUSTOMER]);
+        $user = User::create(['name' => $owner, 'email' => $email, 'phone' => '0172'.random_int(1000000, 9999999), 'password' => 'password', 'role' => User::MERCHANT]);
 
         $m = $user->merchant()->create([
             'business_name' => $business, 'business_type' => config('bangla_qr.mcc')[$mcc], 'mcc' => $mcc,

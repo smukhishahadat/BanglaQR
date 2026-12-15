@@ -45,6 +45,12 @@ class QrCode extends Model
         return $this->belongsTo(Merchant::class);
     }
 
+    /** Shown in the UI and quoted by staff: BQR-0012841. */
+    public function displayId(): string
+    {
+        return 'BQR-'.str_pad((string) $this->id, 7, '0', STR_PAD_LEFT);
+    }
+
     public function isExpired(): bool
     {
         return $this->expires_at !== null && $this->expires_at->isPast();

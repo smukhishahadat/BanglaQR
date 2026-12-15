@@ -47,7 +47,7 @@ class AccountsPanelTest extends TestCase
         foreach (['/admin', '/officer', '/staff', '/manager'] as $url) {
             $this->actingAs($accounts)->get($url)->assertForbidden();
         }
-        foreach ([User::STAFF, User::OFFICER, User::MANAGER, User::CUSTOMER] as $role) {
+        foreach ([User::STAFF, User::OFFICER, User::MANAGER, User::MERCHANT] as $role) {
             $this->actingAs($this->makeUser($role))->get('/accounts')->assertForbidden();
         }
     }
@@ -158,7 +158,7 @@ class AccountsPanelTest extends TestCase
         $m = $this->merchant();
         $txn = $this->pay($m, 1000);   // MDR 20
 
-        $this->actingAs($m->user)->post('/customer/refunds', ['transaction_id' => $txn->id, 'amount' => 500, 'reason' => 'Item returned'])->assertSessionHasNoErrors();
+        $this->actingAs($m->user)->post('/merchant/refunds', ['transaction_id' => $txn->id, 'amount' => 500, 'reason' => 'Item returned'])->assertSessionHasNoErrors();
 
         $r = Refund::firstOrFail();
         $this->assertSame(Refund::REQUESTED, $r->status);
@@ -167,8 +167,8 @@ class AccountsPanelTest extends TestCase
         $this->assertSame('10.00', (string) $r->mdr_returned);
         $this->assertSame('490.00', (string) $r->merchant_debit);
 
-        $this->actingAs($m->user)->get('/customer/refunds')->assertOk()->assertSee($r->reference);
-        $this->actingAs($m->user)->get('/customer/transactions')->assertOk()->assertSee('Refund');
+        $this->actingAs($m->user)->get('/merchant/refunds')->assertOk()->assertSee($r->reference);
+        $this->actingAs($m->user)->get('/merchant/transactions')->assertOk()->assertSee('Refund');
     }
 
     public function test_refunds_cannot_exceed_the_payment_and_rejected_ones_free_the_amount(): void
@@ -176,7 +176,7 @@ class AccountsPanelTest extends TestCase
         $accounts = $this->makeUser(User::ACCOUNTS);
         $m = $this->merchant();
         $txn = $this->pay($m, 1000);
-        $ask = fn ($amount) => $this->actingAs($m->user)->post('/customer/refunds', ['transaction_id' => $txn->id, 'amount' => $amount, 'reason' => 'x']);
+        $ask = fn ($amount) => $this->actingAs($m->user)->post('/merchant/refunds', ['transaction_id' => $txn->id, 'amount' => $amount, 'reason' => 'x']);
 
         $ask(600)->assertSessionHasNoErrors();
         $ask(500)->assertSessionHasErrors('amount');
@@ -195,7 +195,7 @@ class AccountsPanelTest extends TestCase
         $failed = $this->pay($m, 500, 'failed');
         $other = $this->pay($this->merchant(), 500);
 
-        $post = fn ($t) => $this->actingAs($m->user)->post('/customer/refunds', ['transaction_id' => $t->id, 'amount' => 100, 'reason' => 'x']);
+        $post = fn ($t) => $this->actingAs($m->user)->post('/merchant/refunds', ['transaction_id' => $t->id, 'amount' => 100, 'reason' => 'x']);
 
         $post($old)->assertSessionHasErrors('amount');
         $post($failed)->assertSessionHasErrors('amount');

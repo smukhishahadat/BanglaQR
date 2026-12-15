@@ -1,7 +1,7 @@
 @extends('layouts.app')
-@section('title', 'Staff')
+@section('title', 'Users & roles')
 @section('content')
-<div class="head"><div><h1>Staff</h1><p>Operations staff and onboarding managers.</p></div>
+<div class="head"><div><h1>Users &amp; roles</h1><p>Back-office accounts: staff, onboarding managers, acquirer officers and accounts managers.</p></div>
     <a class="btn" href="{{ route('admin.staff.create') }}">Add staff member</a></div>
 <div class="card">
     <div class="tw">
