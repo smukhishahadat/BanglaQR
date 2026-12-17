@@ -156,6 +156,16 @@ class Merchant extends Model
         return $this->hasMany(Transaction::class);
     }
 
+    public function outlets(): HasMany
+    {
+        return $this->hasMany(Outlet::class);
+    }
+
+    public function cashiers(): HasMany
+    {
+        return $this->hasMany(Cashier::class);
+    }
+
     public function refunds(): HasMany
     {
         return $this->hasMany(Refund::class);

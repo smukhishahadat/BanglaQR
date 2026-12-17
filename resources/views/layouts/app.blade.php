@@ -38,8 +38,9 @@
         ],
         default => [
             [null, [['dashboard', 'Dashboard', 'dashboard']]],
-            ['Payments', [['qr.*', 'QR codes', 'qr.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['disputes.*', 'Disputes', 'disputes.index']]],
-            ['Account', [['profile.*', 'Business profile', 'profile.edit']]],
+            ['Collections', [['qr.*', 'My QR Codes', 'qr.index'], ['transactions.*', 'Transactions', 'transactions.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['refunds.*', 'Refunds', 'refunds.index']]],
+            ['Business', [['outlets.*', 'Outlets & Cashiers', 'outlets.index'], ['reports.*', 'Reports', 'reports.index'], ['profile.*', 'Profile & KYC', 'profile.edit']]],
+            ['Help', [['support.*', 'Support', 'support.index']]],
         ],
     };
 
@@ -47,8 +48,15 @@
     $returned = in_array($role, ['admin', 'staff']) ? \App\Models\Merchant::where('status', 'returned')->where('onboarded_by', $user->id)->count() : 0;
     $todo = in_array($role, ['admin', 'accounts']) ? ['settlements.index' => \App\Models\Settlement::where('status', 'pending')->count(), 'refunds.index' => \App\Models\Refund::where('status', 'requested')->count(), 'disputes.index' => \App\Models\Dispute::where('status', 'open')->count()] : [];
 
-    $roleLabel = ['admin' => 'Administrator', 'staff' => 'Operations', 'manager' => 'Onboarding', 'officer' => 'Acquiring', 'accounts' => 'Accounts', 'merchant' => 'Merchant', 'customer' => 'Customer'][$role];
+    $roleLabel = ['admin' => 'Administrator', 'staff' => 'Operations', 'manager' => 'Onboarding', 'officer' => 'Acquiring', 'accounts' => 'Accounts', 'merchant' => 'Owner', 'customer' => 'Customer'][$role];
     $initials = \Illuminate\Support\Str::of($user->name)->explode(' ')->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+    // Merchant portal: the shop, its outlets, and which outlet the top-bar picker is set to.
+    $shop = $role === 'merchant' ? $user->merchant : null;
+    $outletList = $shop ? $shop->outlets()->where('status', 'active')->orderBy('name')->get() : collect();
+    $currentOutlet = $shop ? $outletList->firstWhere('id', session('merchant.outlet_id')) : null;
+    if ($shop) {
+        $initials = \Illuminate\Support\Str::of($shop->business_name)->explode(' ')->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+    }
     $system = ! in_array($role, ['merchant', 'customer'], true) ? \App\Support\SystemStatus::summary() : null;
 @endphp
 <!doctype html>
@@ -83,12 +91,27 @@
 
     <div class="col">
         <header class="topbar">
+            @if ($shop)
+                <span class="shopname">{{ $shop->business_name }}</span>
+                <span class="pill {{ $shop->isApproved() ? 'ok' : 'warn' }}">{{ $shop->isApproved() ? 'Verified merchant' : ucfirst(str_replace('_', ' ', $shop->status)) }}</span>
+            @endif
             @if ($rt('search'))
                 <form class="search" method="get" action="{{ route($role.'.search') }}" role="search">
                     <input type="search" name="q" value="{{ request()->routeIs($role.'.search') ? request('q') : '' }}" placeholder="{{ $role === 'customer' ? 'Search payments or merchants…' : 'Search merchants, QR ID, transaction…' }}" aria-label="Search">
                 </form>
             @endif
             <span class="sp"></span>
+            @if ($shop && $outletList->isNotEmpty())
+                <details class="me outlet">
+                    <summary>Outlet: <b>{{ $currentOutlet?->name ?? 'All outlets' }}</b> ▾</summary>
+                    <div class="me-menu">
+                        <form method="post" action="{{ route('merchant.outlets.switch') }}">@csrf
+                            <button class="menu-item {{ $currentOutlet ? '' : 'on' }}" name="outlet_id" value="">All outlets</button>
+                            @foreach ($outletList as $o)<button class="menu-item {{ $currentOutlet?->id === $o->id ? 'on' : '' }}" name="outlet_id" value="{{ $o->id }}">{{ $o->name }}</button>@endforeach
+                        </form>
+                    </div>
+                </details>
+            @endif
             <span class="today">{{ now()->format('j M Y') }}</span>
             @if ($system)
                 <span class="pill {{ $system['ok'] ? 'ok' : 'warn' }}" @if ($system['issues']) title="{{ implode(' ', $system['issues']) }}" @endif>{{ $system['label'] }}</span>

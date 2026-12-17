@@ -58,6 +58,8 @@ class PaymentService
                 'psp_ref' => $data['psp_ref'],
                 'merchant_id' => $merchant->id,
                 'qr_code_id' => $qr?->id,
+                'outlet_id' => $qr?->outlet_id,
+                'cashier_id' => $qr?->cashier_id,
                 'customer_id' => $data['customer_id'] ?? null,
                 'payment_account_id' => $data['payment_account_id'] ?? null,
                 'amount' => $amount,

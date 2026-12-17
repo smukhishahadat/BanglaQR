@@ -23,6 +23,8 @@ class QrIssuer
         ?int $expiresInMinutes = null,
         ?ApiClient $client = null,
         ?string $externalRef = null,
+        ?int $outletId = null,
+        ?int $cashierId = null,
     ): QrCode {
         $dynamic = $type === QrCode::TYPE_DYNAMIC;
 
@@ -35,6 +37,8 @@ class QrIssuer
 
         return $merchant->qrCodes()->create([
             'api_client_id' => $client?->id,
+            'outlet_id' => $outletId,
+            'cashier_id' => $cashierId,
             'external_ref' => $externalRef,
             'type' => $type,
             'label' => $label,

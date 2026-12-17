@@ -41,4 +41,5 @@
         <div class="payload mono">{{ $qr->payload }}</div>
     </div>
 </div>
+@if (request()->boolean('print'))<script>window.addEventListener('load', () => window.print());</script>@endif
 @endsection

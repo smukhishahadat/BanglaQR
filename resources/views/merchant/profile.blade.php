@@ -1,8 +1,13 @@
 @extends('layouts.app')
-@section('title', 'Business profile')
+@section('title', 'Profile & KYC')
 @section('content')
-<div class="head"><div><h1>Business profile</h1><p>Settlement is paid to the bank account below.</p></div></div>
+<div class="head"><div><h1>Profile &amp; KYC</h1><p>Your business details, verification status, and the account we pay to.</p></div></div>
 @include('merchant.partials.status-banner')
+<div class="card kyc">
+    <div class="card-h"><h2>Verification</h2><x-badge :status="$merchant->status" /></div>
+    <ul>@foreach ($kyc as $item)<li><span class="tick {{ $item['done'] ? 'ok' : '' }}">{{ $item['done'] ? '✓' : '·' }}</span><span>{{ $item['label'] }}</span><span class="spacer"></span><span class="small muted">{{ $item['done'] ? 'Verified' : 'Pending' }}</span></li>@endforeach</ul>
+    <p class="small muted" style="margin:10px 0 0">Our onboarding team completes these checks. Keep your details below up to date so they match your documents.</p>
+</div>
 <form method="post" action="{{ route('merchant.profile.update') }}">
     @csrf @method('PUT')
     @php $v = fn ($k, $src = null) => old($k, data_get($src ?? $merchant, $k)); @endphp

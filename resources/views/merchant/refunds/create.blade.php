@@ -1,7 +1,17 @@
 @extends('layouts.app')
 @section('title', 'Request a refund')
 @section('content')
-<div class="head"><h1>Request a refund</h1><a class="btn ghost" href="{{ route('merchant.transactions.index') }}">Cancel</a></div>
+<div class="head"><div><h1>Request a refund</h1><p>Find the payment, choose how much to refund, and send it to our accounts team.</p></div><a class="btn ghost" href="{{ route('merchant.refunds.index') }}">My refunds</a></div>
+
+<div class="card" style="max-width:640px">
+    <form method="get" class="row" style="align-items:flex-end">
+        <div style="flex:1"><label for="reference">Payment reference</label><input id="reference" name="reference" value="{{ request('reference') }}" placeholder="e.g. TXN-88412" required></div>
+        <button class="btn ghost">Find payment</button>
+    </form>
+    @if ($lookupError) <p class="err" style="margin-top:10px">{{ $lookupError }}</p> @endif
+</div>
+
+@if ($txn)
 <div class="card" style="max-width:640px">
     <dl class="kv" style="margin-bottom:14px">
         <dt>Payment</dt><dd class="mono">{{ $txn->psp_ref }}</dd>
@@ -22,4 +32,11 @@
         <p class="muted">This payment can't be refunded.</p>
     @endif
 </div>
+@else
+<div class="card" style="max-width:640px"><h2>Or pick a recent payment</h2>
+    @forelse ($recent as $t)
+        <div class="row" style="padding:7px 0;border-bottom:1px solid #EDF2EF"><a class="mono" href="{{ route('merchant.refunds.create', ['transaction' => $t->id]) }}"><b>{{ $t->psp_ref }}</b></a><span class="small muted">{{ $t->paid_at?->format('j M, H:i') }}</span><span class="spacer"></span><b>৳{{ number_format($t->amount) }}</b></div>
+    @empty <div class="empty">No payments yet.</div> @endforelse
+</div>
+@endif
 @endsection

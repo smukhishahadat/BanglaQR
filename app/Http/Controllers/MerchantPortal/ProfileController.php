@@ -11,7 +11,14 @@ class ProfileController extends MerchantPortalController
 {
     public function edit(Request $request): View
     {
-        return view('merchant.profile', ['merchant' => $this->merchant($request), 'user' => $request->user()]);
+        $merchant = $this->merchant($request);
+
+        return view('merchant.profile', [
+            'merchant' => $merchant,
+            'user' => $request->user(),
+            // What the onboarding manager has verified so far, read-only.
+            'kyc' => collect(config('bangla_qr.onboarding.kyc'))->map(fn ($label, $key) => ['label' => $label, 'done' => (bool) ($merchant->kyc_checks[$key] ?? false)]),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse

@@ -61,7 +61,7 @@ class AdminPortalTest extends TestCase
             ->assertSee('Onboard merchant')->assertDontSee('Audit log')->assertDontSee('API clients');
 
         $this->actingAs($this->makeMerchant()->user)->get('/merchant')->assertOk()
-            ->assertDontSee('Search merchants')->assertDontSee('System online')->assertSee('Business profile');
+            ->assertDontSee('Search merchants')->assertDontSee('System online')->assertSee('Profile &amp; KYC', false);
 
         $this->actingAs($this->makeUser(User::MANAGER))->get('/manager')->assertOk()->assertDontSee('Search merchants');
     }

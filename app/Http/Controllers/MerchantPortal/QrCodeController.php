@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\MerchantPortal;
 
+use App\Models\Cashier;
 use App\Models\QrCode;
 use App\Services\BanglaQrGenerator;
 use App\Services\QrIssuer;
@@ -20,13 +21,18 @@ class QrCodeController extends MerchantPortalController
 
         return view('merchant.qr.index', [
             'merchant' => $merchant,
-            'qrCodes' => $merchant->qrCodes()->with('apiClient:id,name')->latest()->paginate(12),
+            'qrCodes' => $this->scoped($merchant->qrCodes()->with(['apiClient:id,name', 'outlet:id,name', 'cashier:id,counter']), $request)->latest()->paginate(12),
         ]);
     }
 
     public function create(Request $request): View
     {
-        return view('merchant.qr.create', ['merchant' => $this->merchant($request)]);
+        $merchant = $this->merchant($request);
+
+        return view('merchant.qr.create', [
+            'merchant' => $merchant,
+            'outlets' => $merchant->outlets()->where('status', 'active')->with(['cashiers' => fn ($q) => $q->where('is_active', true)])->orderBy('name')->get(),
+        ]);
     }
 
     public function store(Request $request, QrIssuer $issuer): RedirectResponse
@@ -43,12 +49,21 @@ class QrCodeController extends MerchantPortalController
             'label' => ['required', 'string', 'max:80'],
             'amount' => ['required_if:type,dynamic', 'nullable', 'numeric', 'min:1', 'max:500000'],
             'expires_in' => ['nullable', 'integer', 'min:1', 'max:10080'],
-        ]);
+            'outlet_id' => ['nullable', Rule::exists('outlets', 'id')->where('merchant_id', $merchant->id)->where('status', 'active')],
+            'cashier_id' => ['nullable', Rule::exists('cashiers', 'id')->where('merchant_id', $merchant->id)->where('is_active', true)->where(fn ($q) => $request->filled('outlet_id') ? $q->where('outlet_id', $request->input('outlet_id')) : $q)],
+        ], ['cashier_id.exists' => 'Choose a cashier who works at the selected outlet.']);
+
+        if (! empty($data['cashier_id']) && empty($data['outlet_id'])) {
+            $data['outlet_id'] = Cashier::find($data['cashier_id'])->outlet_id;   // a counter implies its outlet
+        }
 
         $qr = $issuer->issue(
             $merchant, $data['type'], $data['label'],
             isset($data['amount']) ? (float) $data['amount'] : null,
             isset($data['expires_in']) ? (int) $data['expires_in'] : null,
+            null, null,
+            isset($data['outlet_id']) ? (int) $data['outlet_id'] : null,
+            isset($data['cashier_id']) ? (int) $data['cashier_id'] : null,
         );
 
         return redirect()->route('merchant.qr.show', $qr)->with('status', 'QR code created.');

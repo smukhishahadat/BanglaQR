@@ -94,5 +94,6 @@ class DatabaseSeeder extends Seeder
         $this->call(AccountsDemoSeeder::class);
         $this->call(PartnerApiDemoSeeder::class);
         $this->call(CustomerDemoSeeder::class);
+        $this->call(MerchantPortalDemoSeeder::class);
     }
 }

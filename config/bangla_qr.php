@@ -52,6 +52,9 @@ return [
 
     'support' => ['phone' => env('BQR_SUPPORT_PHONE'), 'email' => env('BQR_SUPPORT_EMAIL'), 'hours' => env('BQR_SUPPORT_HOURS')],
 
+    // Shown on the merchant dashboard ("Daily, 10:00") if settlements really run on a schedule. Leave empty otherwise.
+    'settlement' => ['schedule' => env('BQR_SETTLEMENT_SCHEDULE')],
+
     // Third-party API.
     'partner' => [
         'default_expiry_minutes' => 30,   // dynamic QR codes created through the API expire after this unless told otherwise

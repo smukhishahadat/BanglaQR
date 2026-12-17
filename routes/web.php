@@ -178,6 +178,20 @@ Route::middleware(['auth', 'role:merchant'])->prefix('merchant')->name('merchant
     Route::get('/', [MerchantPortal\DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('profile', [MerchantPortal\ProfileController::class, 'edit'])->name('profile.edit');
+
+    Route::get('outlets', [MerchantPortal\OutletController::class, 'index'])->name('outlets.index');
+    Route::post('outlets', [MerchantPortal\OutletController::class, 'store'])->name('outlets.store');
+    Route::post('outlets/switch', [MerchantPortal\OutletController::class, 'switch'])->name('outlets.switch');
+    Route::put('outlets/{outlet}', [MerchantPortal\OutletController::class, 'update'])->name('outlets.update');
+    Route::patch('outlets/{outlet}/toggle', [MerchantPortal\OutletController::class, 'toggle'])->name('outlets.toggle');
+    Route::post('cashiers', [MerchantPortal\OutletController::class, 'storeCashier'])->name('cashiers.store');
+    Route::patch('cashiers/{cashier}/toggle', [MerchantPortal\OutletController::class, 'toggleCashier'])->name('cashiers.toggle');
+    Route::delete('cashiers/{cashier}', [MerchantPortal\OutletController::class, 'destroyCashier'])->name('cashiers.destroy');
+
+    Route::get('reports', [MerchantPortal\ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/export', [MerchantPortal\ReportController::class, 'export'])->name('reports.export');
+
+    Route::get('support', [MerchantPortal\SupportController::class, 'index'])->name('support.index');
     Route::put('profile', [MerchantPortal\ProfileController::class, 'update'])->name('profile.update');
 
     Route::get('qr', [MerchantPortal\QrCodeController::class, 'index'])->name('qr.index');

@@ -23,9 +23,23 @@ class RefundController extends MerchantPortalController
 
     public function create(Request $request, RefundService $service): View
     {
-        $txn = $this->merchant($request)->transactions()->findOrFail($request->query('transaction'));
+        $merchant = $this->merchant($request);
+        $txn = null;
+        $lookupError = null;
 
-        return view('merchant.refunds.create', ['txn' => $txn, 'refundable' => $service->refundable($txn)]);
+        if ($ref = trim((string) $request->query('reference'))) {
+            $txn = $merchant->transactions()->where('psp_ref', $ref)->first();
+            $lookupError = $txn ? null : "No payment with reference {$ref} was found on your account.";
+        } elseif ($id = $request->query('transaction')) {
+            $txn = $merchant->transactions()->findOrFail($id);
+        }
+
+        return view('merchant.refunds.create', [
+            'txn' => $txn,
+            'refundable' => $txn ? $service->refundable($txn) : 0,
+            'lookupError' => $lookupError,
+            'recent' => $merchant->transactions()->successful()->latest('paid_at')->take(8)->get(),
+        ]);
     }
 
     public function store(Request $request, RefundService $service): RedirectResponse
