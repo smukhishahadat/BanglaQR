@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Refunds in the back office. Admin, staff, officer and accounts can list and raise refunds;
+ * Refunds in the back office. Admin, staff, risk and accounts can list and raise refunds;
  * only accounts and admin can decide and complete them (those routes exist only for those panels).
  */
 class RefundController extends Controller

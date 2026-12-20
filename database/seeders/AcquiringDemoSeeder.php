@@ -9,17 +9,17 @@ use App\Services\PaymentService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
-/** Adds the acquirer officer plus merchants that trip the exception reports. Safe to run on an existing install. */
+/** Adds the risk officer plus merchants that trip the exception reports. Safe to run on an existing install. */
 class AcquiringDemoSeeder extends Seeder
 {
     public function run(PaymentService $payments, BanglaQrGenerator $qr): void
     {
-        if (User::where('email', 'officer@bangla-qr.test')->exists()) {
+        if (User::whereIn('email', ['risk@bangla-qr.test', 'officer@bangla-qr.test', 'mobilehub@bangla-qr.test'])->exists()) {
             return;
         }
 
         $admin = User::where('role', User::ADMIN)->first();
-        User::create(['name' => 'Imtiaz Officer', 'email' => 'officer@bangla-qr.test', 'phone' => '01700000004', 'password' => 'password', 'role' => User::OFFICER]);
+        User::create(['name' => 'Imtiaz Officer', 'email' => 'risk@bangla-qr.test', 'phone' => '01700000004', 'password' => 'password', 'role' => User::RISK]);
 
         // Approved merchant with a failure spike and one very large payment.
         $hub = $this->merchant('mobilehub@bangla-qr.test', 'Imran Khan', 'Banani Mobile Hub', '5732', 'approved', $admin);

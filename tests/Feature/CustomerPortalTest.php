@@ -492,23 +492,23 @@ class CustomerPortalTest extends TestCase
         [$m] = $this->shop();
         $txn = $this->record($u, $this->account($u), $m, 100);
         $mk = fn () => Dispute::create(['reference' => 'DSP-'.uniqid(), 'transaction_id' => $txn->id, 'user_id' => $u->id, 'merchant_id' => $m->id, 'reason' => 'other', 'status' => 'open']);
-        $officer = $this->makeUser(User::OFFICER);
+        $officer = $this->makeUser(User::RISK);
 
         $a = $mk();
-        $this->actingAs($officer)->post("/officer/disputes/{$a->id}/reject", [])->assertSessionHasErrors('note');
-        $this->actingAs($officer)->post("/officer/disputes/{$a->id}/reject", ['note' => 'Receipt shows the right amount'])->assertSessionHasNoErrors();
+        $this->actingAs($officer)->post("/risk/disputes/{$a->id}/reject", [])->assertSessionHasErrors('note');
+        $this->actingAs($officer)->post("/risk/disputes/{$a->id}/reject", ['note' => 'Receipt shows the right amount'])->assertSessionHasNoErrors();
         $this->assertSame('rejected', $a->fresh()->status);
         $this->actingAs($u)->get("/customer/disputes/{$a->id}")->assertSee('Not upheld')->assertSee('Receipt shows the right amount');
 
         $b = $mk();
-        $this->actingAs($officer)->post("/officer/disputes/{$b->id}/resolve", ['note' => 'Merchant fixed it in store'])->assertSessionHasNoErrors();
+        $this->actingAs($officer)->post("/risk/disputes/{$b->id}/resolve", ['note' => 'Merchant fixed it in store'])->assertSessionHasNoErrors();
         $this->assertSame('resolved', $b->fresh()->status);
         $this->assertNull($b->fresh()->refund_id);
     }
 
     public function test_only_back_office_roles_handle_disputes(): void
     {
-        foreach ([User::ADMIN => '/admin', User::STAFF => '/staff', User::OFFICER => '/officer', User::ACCOUNTS => '/accounts'] as $role => $prefix) {
+        foreach ([User::ADMIN => '/admin', User::STAFF => '/staff', User::RISK => '/risk', User::ACCOUNTS => '/accounts'] as $role => $prefix) {
             $this->actingAs($this->makeUser($role))->get("{$prefix}/disputes")->assertOk();
         }
         $this->actingAs($this->makeUser(User::MANAGER))->get('/manager/disputes')->assertNotFound();

@@ -25,6 +25,7 @@ class QrIssuer
         ?string $externalRef = null,
         ?int $outletId = null,
         ?int $cashierId = null,
+        ?int $issuedBy = null,
     ): QrCode {
         $dynamic = $type === QrCode::TYPE_DYNAMIC;
 
@@ -39,6 +40,7 @@ class QrIssuer
             'api_client_id' => $client?->id,
             'outlet_id' => $outletId,
             'cashier_id' => $cashierId,
+            'issued_by' => $issuedBy,
             'external_ref' => $externalRef,
             'type' => $type,
             'label' => $label,

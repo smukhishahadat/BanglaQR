@@ -14,6 +14,6 @@
     </form>
     <p style="margin-top:18px">New here? <a href="{{ route('register.customer') }}">Create a customer account</a> · Own a business? <a href="{{ route('register') }}">Apply as a merchant</a></p>
     @if (app()->environment('local'))
-        <div class="demo">Demo logins (password <code>password</code>): <code>admin@bangla-qr.test</code> · <code>staff@bangla-qr.test</code> · <code>merchant@bangla-qr.test</code> · <code>customer@bangla-qr.test</code></div>
+        <div class="demo">Demo logins (password <code>password</code>): <code>admin@bangla-qr.test</code> · <code>staff@bangla-qr.test</code> · <code>merchant@bangla-qr.test</code> · <code>acquiring@bangla-qr.test</code> · <code>customer@bangla-qr.test</code></div>
     @endif
 @endsection

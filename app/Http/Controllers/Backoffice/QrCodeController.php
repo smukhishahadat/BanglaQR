@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** QR codes across all merchants. Everyone in the back office can look; admin and staff can issue; admin and officer can disable. */
+/** QR codes across all merchants. Everyone in the back office can look; admin and staff can issue; admin and risk can disable. */
 class QrCodeController extends Controller
 {
     public function index(Request $request): View
@@ -57,7 +57,7 @@ class QrCodeController extends Controller
             'fields' => $generator->parse($qrCode->payload),
             'payments' => $qrCode->transactions()->where('status', 'success')->count(),
             'print' => $request->boolean('print'),
-            'canDisable' => in_array($request->user()->role, [User::ADMIN, User::OFFICER], true),
+            'canDisable' => in_array($request->user()->role, [User::ADMIN, User::RISK], true),
         ]);
     }
 
@@ -91,6 +91,7 @@ class QrCodeController extends Controller
             $merchant, $data['type'], $data['label'],
             isset($data['amount']) ? (float) $data['amount'] : null,
             isset($data['expires_in']) ? (int) $data['expires_in'] : null,
+            null, null, null, null, $request->user()->id,
         );
 
         Audit::log('qr.issued', "{$request->user()->name} issued {$qr->type} QR {$qr->displayId()} for {$merchant->business_name}", $qr);
@@ -100,7 +101,7 @@ class QrCodeController extends Controller
 
     public function disable(Request $request, QrCode $qrCode): RedirectResponse
     {
-        abort_unless(in_array($request->user()->role, [User::ADMIN, User::OFFICER], true), 403);
+        abort_unless(in_array($request->user()->role, [User::ADMIN, User::RISK], true), 403);
 
         if ($qrCode->status !== QrCode::ACTIVE) {
             return back()->withErrors(['qr' => 'Only active QR codes can be disabled.']);

@@ -20,8 +20,8 @@ class MerchantController extends Controller
     private const TRANSITIONS = [
         'approve' => [Merchant::OPEN, Merchant::APPROVED, [User::ADMIN, User::STAFF]],
         'reject' => [Merchant::OPEN, Merchant::REJECTED, [User::ADMIN, User::STAFF]],
-        'suspend' => [[Merchant::APPROVED], Merchant::SUSPENDED, [User::ADMIN, User::OFFICER]],
-        'reactivate' => [[Merchant::SUSPENDED], Merchant::APPROVED, [User::ADMIN, User::OFFICER]],
+        'suspend' => [[Merchant::APPROVED], Merchant::SUSPENDED, [User::ADMIN, User::RISK]],
+        'reactivate' => [[Merchant::SUSPENDED], Merchant::APPROVED, [User::ADMIN, User::RISK]],
     ];
 
     public function index(Request $request): View

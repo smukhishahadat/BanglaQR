@@ -13,7 +13,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Settlement lifecycle:  generated (officer/admin) -> pending -> approved -> paid  (approve/pay: accounts or admin)
+ * Settlement lifecycle:  generated (risk/admin) -> pending -> approved -> paid  (approve/pay: accounts or admin)
  *                                                      pending|approved -> held -> (release) -> pending
  */
 class SettlementController extends Controller

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\OfficerProfile;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,5 +46,23 @@ class StaffController extends Controller
         $user->update(['is_active' => ! $user->is_active]);
 
         return back()->with('status', $user->is_active ? 'Staff account activated.' : 'Staff account deactivated.');
+    }
+
+    /** Employee details, target and commission rates for an Acquiring Officer. */
+    public function officerProfile(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->role === User::OFFICER, 404);
+        $profile = OfficerProfile::for($user);
+
+        $profile->update($request->validate([
+            'employee_id' => ['required', 'string', 'max:20', Rule::unique('officer_profiles', 'employee_id')->ignore($profile->id)],
+            'branch' => ['required', 'string', 'max:80'],
+            'city' => ['required', 'string', 'max:60'],
+            'monthly_target' => ['required', 'integer', 'min:0', 'max:10000'],
+            'commission_per_approval' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'commission_per_qr' => ['required', 'numeric', 'min:0', 'max:100000'],
+        ]));
+
+        return back()->with('status', 'Officer profile saved.');
     }
 }

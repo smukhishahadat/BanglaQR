@@ -187,7 +187,7 @@ class MakerCheckerTest extends TestCase
 
     public function test_only_admin_and_staff_can_onboard(): void
     {
-        foreach ([User::MANAGER, User::OFFICER, User::MERCHANT] as $role) {
+        foreach ([User::MANAGER, User::RISK, User::MERCHANT] as $role) {
             $this->actingAs($this->makeUser($role))->get('/staff/onboarding/create')->assertForbidden();
         }
         $this->actingAs($this->makeUser(User::STAFF))->get('/staff/onboarding/create')->assertOk();

@@ -6,7 +6,7 @@ use App\Models\Merchant;
 use App\Models\Transaction;
 use Illuminate\Support\Collection;
 
-/** Exception reports for the Acquirer Officer: failure spikes and high-value payments. */
+/** Exception reports for the risk officer: failure spikes and high-value payments. */
 class RiskMonitor
 {
     /** Merchants whose failed share in the window meets the configured threshold. */

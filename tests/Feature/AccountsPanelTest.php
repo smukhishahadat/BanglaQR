@@ -44,10 +44,10 @@ class AccountsPanelTest extends TestCase
         foreach (['/accounts', '/accounts/settlements', '/accounts/refunds', '/accounts/transactions', '/accounts/merchants'] as $url) {
             $this->actingAs($accounts)->get($url)->assertOk();
         }
-        foreach (['/admin', '/officer', '/staff', '/manager'] as $url) {
+        foreach (['/admin', '/risk', '/staff', '/manager'] as $url) {
             $this->actingAs($accounts)->get($url)->assertForbidden();
         }
-        foreach ([User::STAFF, User::OFFICER, User::MANAGER, User::MERCHANT] as $role) {
+        foreach ([User::STAFF, User::RISK, User::MANAGER, User::MERCHANT] as $role) {
             $this->actingAs($this->makeUser($role))->get('/accounts')->assertForbidden();
         }
     }
@@ -57,7 +57,7 @@ class AccountsPanelTest extends TestCase
         $accounts = $this->makeUser(User::ACCOUNTS);
         $m = $this->merchant();
         $this->pay($m, 1000);
-        $s = $this->settle($m, $this->makeUser(User::OFFICER));
+        $s = $this->settle($m, $this->makeUser(User::RISK));
 
         $this->actingAs($accounts)->get("/accounts/settlements/{$s->id}")->assertOk()->assertSee('Approve for payout');
 
@@ -133,7 +133,7 @@ class AccountsPanelTest extends TestCase
     {
         $s = $this->settle(tap($this->merchant(), fn ($m) => $this->pay($m, 500)));
 
-        foreach (['/staff' => User::STAFF, '/officer' => User::OFFICER] as $prefix => $role) {
+        foreach (['/staff' => User::STAFF, '/risk' => User::RISK] as $prefix => $role) {
             $this->actingAs($this->makeUser($role))->post("{$prefix}/settlements/{$s->id}/approve")->assertNotFound();
             $this->actingAs($this->makeUser($role))->post("{$prefix}/settlements/{$s->id}/pay", ['bank_reference' => 'X'])->assertNotFound();
         }

@@ -14,11 +14,13 @@ use App\Http\Controllers\Backoffice\OnboardingController;
 use App\Http\Controllers\Backoffice\QrCodeController;
 use App\Http\Controllers\Backoffice\RefundController;
 use App\Http\Controllers\Backoffice\SearchController;
+use App\Http\Controllers\Backoffice\TerminalRequestController;
 use App\Http\Controllers\Backoffice\SettlementController;
 use App\Http\Controllers\Backoffice\TransactionController;
 use App\Http\Controllers\MerchantPortal;
 use App\Http\Controllers\Manager;
 use App\Http\Controllers\Officer;
+use App\Http\Controllers\Risk;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -35,8 +37,8 @@ Route::middleware('guest')->group(function () {
 Route::post('logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
 /*
-| Back-office routes shared by the admin, staff and officer panels
-| (named admin.*, staff.*, officer.*; URLs /admin/..., /staff/..., /officer/...).
+| Back-office routes shared by the admin, staff, risk and accounts panels
+| (named admin.*, staff.*, risk.*; URLs /admin/..., /staff/..., /risk/...).
 */
 $backoffice = function () {
     Route::get('search', SearchController::class)->name('search');
@@ -56,7 +58,7 @@ $backoffice = function () {
     Route::get('settlements', [SettlementController::class, 'index'])->name('settlements.index');
 };
 
-/* Customer disputes: worked by admin, staff, officer and accounts. */
+/* Customer disputes: worked by admin, staff, risk and accounts. */
 $disputes = function () {
     Route::get('disputes', [DisputeController::class, 'index'])->name('disputes.index');
     Route::get('disputes/{dispute}', [DisputeController::class, 'show'])->whereNumber('dispute')->name('disputes.show');
@@ -93,6 +95,9 @@ $finance = function () {
 $maker = function () {
     Route::get('qr/create', [QrCodeController::class, 'create'])->name('qr.create');
     Route::post('qr', [QrCodeController::class, 'store'])->name('qr.store');
+
+    Route::get('terminals', [TerminalRequestController::class, 'index'])->name('terminals.index');
+    Route::post('terminals/{terminalRequest}', [TerminalRequestController::class, 'update'])->name('terminals.update');
 
     Route::get('onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
     Route::get('onboarding/create', [OnboardingController::class, 'create'])->name('onboarding.create');
@@ -134,6 +139,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('staff/create', [StaffController::class, 'create'])->name('staff.create');
     Route::post('staff', [StaffController::class, 'store'])->name('staff.store');
     Route::patch('staff/{user}/toggle', [StaffController::class, 'toggle'])->name('staff.toggle');
+    Route::put('staff/{user}/officer', [StaffController::class, 'officerProfile'])->name('staff.officer');
 });
 
 Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->group(function () use ($backoffice, $maker, $raise, $disputes) {
@@ -144,9 +150,9 @@ Route::middleware(['auth', 'role:staff'])->prefix('staff')->name('staff.')->grou
     $disputes();
 });
 
-Route::middleware(['auth', 'role:officer'])->prefix('officer')->name('officer.')->group(function () use ($backoffice, $raise, $disputes) {
-    Route::get('/', [Officer\DashboardController::class, 'index'])->name('dashboard');
-    Route::get('exceptions', [Officer\ExceptionController::class, 'index'])->name('exceptions.index');
+Route::middleware(['auth', 'role:risk'])->prefix('risk')->name('risk.')->group(function () use ($backoffice, $raise, $disputes) {
+    Route::get('/', [Risk\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('exceptions', [Risk\ExceptionController::class, 'index'])->name('exceptions.index');
     $backoffice();
     $raise();
     $disputes();
@@ -248,4 +254,48 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::get('disputes/{dispute}', [Customer\DisputeController::class, 'show'])->whereNumber('dispute')->name('disputes.show');
 
     Route::get('support', [Customer\SupportController::class, 'index'])->name('support.index');
+});
+
+/* The Acquiring Officer: field onboarding of merchants, KYC, QR issuance, visits, terminals, targets. */
+Route::middleware(['auth', 'role:officer'])->prefix('officer')->name('officer.')->group(function () {
+    Route::get('/', [Officer\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('search', Officer\SearchController::class)->name('search');
+
+    // My merchants and their applications. Names match the shared maker controller, which redirects to them.
+    Route::get('merchants', [Officer\ApplicationController::class, 'index'])->name('onboarding.index');
+    Route::get('merchants/{merchant}', [Officer\ApplicationController::class, 'show'])->whereNumber('merchant')->name('onboarding.show');
+    Route::post('merchants/{merchant}/documents', [Officer\ApplicationController::class, 'documents'])->name('applications.documents');
+    Route::post('merchants/{merchant}/field', [Officer\ApplicationController::class, 'field'])->name('applications.field');
+    Route::post('merchants/{merchant}/reopen', [Officer\ApplicationController::class, 'reopen'])->name('applications.reopen');
+    Route::get('kyc', [Officer\ApplicationController::class, 'kyc'])->name('kyc.index');
+
+    Route::post('applications/quick', [Officer\ApplicationController::class, 'quick'])->name('applications.quick');
+    Route::get('applications/bulk', [Officer\BulkUploadController::class, 'create'])->name('applications.bulk');
+    Route::get('applications/bulk/template', [Officer\BulkUploadController::class, 'template'])->name('applications.bulk.template');
+    Route::post('applications/bulk', [Officer\BulkUploadController::class, 'store'])->name('applications.bulk.store');
+
+    // The full application form, shared with admin and staff.
+    Route::get('onboarding/create', [OnboardingController::class, 'create'])->name('onboarding.create');
+    Route::post('onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
+    Route::get('onboarding/{merchant}/edit', [OnboardingController::class, 'edit'])->name('onboarding.edit');
+    Route::put('onboarding/{merchant}', [OnboardingController::class, 'update'])->name('onboarding.update');
+    Route::post('onboarding/{merchant}/submit', [OnboardingController::class, 'submit'])->name('onboarding.submit');
+    Route::delete('onboarding/{merchant}', [OnboardingController::class, 'destroy'])->name('onboarding.destroy');
+
+    Route::get('qr', [Officer\QrIssuanceController::class, 'index'])->name('qr.index');
+    Route::post('qr/issue/{merchant}', [Officer\QrIssuanceController::class, 'issue'])->name('qr.issue');
+    Route::get('qr/{qrCode}', [Officer\QrIssuanceController::class, 'show'])->whereNumber('qrCode')->name('qr.show');
+    Route::get('qr/{qrCode}/download', [Officer\QrIssuanceController::class, 'download'])->whereNumber('qrCode')->name('qr.download');
+    Route::patch('qr/{qrCode}/deliver', [Officer\QrIssuanceController::class, 'deliver'])->whereNumber('qrCode')->name('qr.deliver');
+
+    Route::get('visits', [Officer\VisitController::class, 'index'])->name('visits.index');
+    Route::post('visits', [Officer\VisitController::class, 'store'])->name('visits.store');
+    Route::post('visits/{visit}/complete', [Officer\VisitController::class, 'complete'])->name('visits.complete');
+    Route::post('visits/{visit}/cancel', [Officer\VisitController::class, 'cancel'])->name('visits.cancel');
+
+    Route::get('terminals', [Officer\TerminalRequestController::class, 'index'])->name('terminals.index');
+    Route::post('terminals', [Officer\TerminalRequestController::class, 'store'])->name('terminals.store');
+
+    Route::get('targets', [Officer\TargetController::class, 'index'])->name('targets.index');
+    Route::get('support', [Officer\SupportController::class, 'index'])->name('support.index');
 });

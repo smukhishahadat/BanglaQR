@@ -162,7 +162,7 @@ class AdminPortalTest extends TestCase
         $this->actingAs($this->makeUser(User::ADMIN))->post('/admin/qr', ['merchant_id' => $m->id, 'type' => 'dynamic', 'label' => 'x'])->assertSessionHasErrors('amount');
         $this->assertSame(2, QrCode::count());
 
-        $this->actingAs($this->makeUser(User::OFFICER))->get('/officer/qr/create')->assertNotFound();
+        $this->actingAs($this->makeUser(User::RISK))->get('/risk/qr/create')->assertNotFound();
     }
 
     public function test_only_admin_and_officer_can_disable_a_qr(): void
@@ -173,7 +173,7 @@ class AdminPortalTest extends TestCase
         $this->actingAs($this->makeUser(User::ACCOUNTS))->patch("/accounts/qr/{$qr->id}/disable")->assertForbidden();
         $this->assertSame('active', $qr->fresh()->status);
 
-        $this->actingAs($this->makeUser(User::OFFICER))->patch("/officer/qr/{$qr->id}/disable")->assertSessionHasNoErrors();
+        $this->actingAs($this->makeUser(User::RISK))->patch("/risk/qr/{$qr->id}/disable")->assertSessionHasNoErrors();
         $this->assertSame('disabled', $qr->fresh()->status);
         $this->assertTrue(AuditLog::where('action', 'qr.disabled')->exists());
     }
@@ -294,7 +294,7 @@ class AdminPortalTest extends TestCase
         $this->actingAs($admin)->get('/admin/audit-log?area=merchant')->assertSee('merchant.suspended')->assertDontSee('auth.login');
         $this->actingAs($admin)->get('/admin/audit-log?q=Chargeback-not-present')->assertSee('Nothing recorded');
 
-        foreach ([User::STAFF, User::MANAGER, User::OFFICER, User::ACCOUNTS, User::MERCHANT] as $role) {
+        foreach ([User::STAFF, User::MANAGER, User::RISK, User::ACCOUNTS, User::MERCHANT] as $role) {
             $this->actingAs($this->makeUser($role))->get('/admin/audit-log')->assertForbidden();
         }
     }

@@ -16,11 +16,11 @@ class QrCode extends Model
     public const USED = 'used';
     public const DISABLED = 'disabled';
 
-    protected $fillable = ['public_id', 'merchant_id', 'api_client_id', 'outlet_id', 'cashier_id', 'external_ref', 'type', 'label', 'reference', 'amount', 'payload', 'status', 'expires_at'];
+    protected $fillable = ['public_id', 'merchant_id', 'api_client_id', 'outlet_id', 'cashier_id', 'issued_by', 'delivered_at', 'external_ref', 'type', 'label', 'reference', 'amount', 'payload', 'status', 'expires_at'];
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'expires_at' => 'datetime'];
+        return ['amount' => 'decimal:2', 'expires_at' => 'datetime', 'delivered_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -28,6 +28,11 @@ class QrCode extends Model
         static::creating(function (QrCode $qr) {
             $qr->public_id ??= (string) Str::ulid();
         });
+    }
+
+    public function issuer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'issued_by');
     }
 
     public function outlet(): BelongsTo

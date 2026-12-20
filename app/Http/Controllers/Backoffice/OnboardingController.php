@@ -96,7 +96,7 @@ class OnboardingController extends Controller
         }
 
         $submit = $request->input('intent') === 'submit';
-        $data = $request->validate($this->rules($submit, $merchant->user_id));
+        $data = $request->validate($this->rules($submit, $merchant->user_id, $merchant->hasPlaceholderEmail()));
 
         DB::transaction(function () use ($merchant, $data, $by) {
             $user = $merchant->user;
@@ -180,7 +180,7 @@ class OnboardingController extends Controller
         abort_unless($merchant->onboarded_by && ($by->isAdmin() || (int) $merchant->onboarded_by === $by->id), 404);
     }
 
-    private function rules(bool $submit, ?int $ignoreUserId = null): array
+    private function rules(bool $submit, ?int $ignoreUserId = null, bool $needPassword = false): array
     {
         $need = $submit ? 'required' : 'nullable';
         $min = config('bangla_qr.onboarding.mdr_min');
@@ -188,8 +188,8 @@ class OnboardingController extends Controller
 
         return [
             'owner_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($ignoreUserId)],
-            'password' => [$ignoreUserId ? 'nullable' : 'required', 'string', 'min:8'],
+            'email' => ['required', 'email', 'max:150', 'not_regex:/@pending\.invalid$/i', Rule::unique('users', 'email')->ignore($ignoreUserId)],
+            'password' => [$ignoreUserId && ! $needPassword ? 'nullable' : 'required', 'string', 'min:8'],
             'phone' => [$need, 'string', 'max:20'],
             'business_name' => ['required', 'string', 'max:120'],
             'mcc' => ['required', Rule::in(array_keys(config('bangla_qr.mcc')))],

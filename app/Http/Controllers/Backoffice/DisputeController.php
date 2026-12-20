@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Customer disputes. Admin, staff, officer and accounts can work them.
+ * Customer disputes. Admin, staff, risk and accounts can work them.
  * Upholding one with a refund hands off to the normal refund workflow, where accounts decides it (four-eyes still applies).
  */
 class DisputeController extends Controller

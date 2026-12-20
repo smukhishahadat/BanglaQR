@@ -8,15 +8,15 @@
         'admin' => [
             [null, [['dashboard', 'Dashboard', 'dashboard']]],
             ['Payments', [['transactions.*', 'Transactions', 'transactions.index'], ['qr.*', 'QR codes', 'qr.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['disputes.*', 'Disputes', 'disputes.index']]],
-            ['Merchants', [['merchants.*', 'All merchants', 'merchants.index'], ['onboarding.*', 'Onboarding', 'onboarding.index']]],
+            ['Merchants', [['merchants.*', 'All merchants', 'merchants.index'], ['onboarding.*', 'Onboarding', 'onboarding.index'], ['terminals.*', 'Terminal requests', 'terminals.index']]],
             ['System', [['reports.*', 'Reports', 'reports.index'], ['staff.*', 'Users & roles', 'staff.index'], ['api-clients.*', 'API clients', 'api-clients.index'], ['audit.*', 'Audit log', 'audit.index']]],
         ],
         'staff' => [
             [null, [['dashboard', 'Dashboard', 'dashboard']]],
             ['Payments', [['transactions.*', 'Transactions', 'transactions.index'], ['qr.*', 'QR codes', 'qr.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['disputes.*', 'Disputes', 'disputes.index']]],
-            ['Merchants', [['merchants.*', 'All merchants', 'merchants.index'], ['onboarding.*', 'Onboard merchant', 'onboarding.index']]],
+            ['Merchants', [['merchants.*', 'All merchants', 'merchants.index'], ['onboarding.*', 'Onboard merchant', 'onboarding.index'], ['terminals.*', 'Terminal requests', 'terminals.index']]],
         ],
-        'officer' => [
+        'risk' => [
             [null, [['dashboard', 'Dashboard', 'dashboard'], ['exceptions.*', 'Exceptions', 'exceptions.index']]],
             ['Payments', [['transactions.*', 'Transactions', 'transactions.index'], ['qr.*', 'QR codes', 'qr.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['disputes.*', 'Disputes', 'disputes.index']]],
             ['Merchants', [['merchants.*', 'All merchants', 'merchants.index']]],
@@ -29,6 +29,12 @@
         'manager' => [
             [null, [['dashboard', 'Dashboard', 'dashboard']]],
             ['Merchants', [['applications.*', 'Applications', 'applications.index']]],
+        ],
+        'officer' => [
+            [null, [['dashboard', 'My Dashboard', 'dashboard']]],
+            ['Acquisition', [['onboarding.create', 'New Application', 'onboarding.create'], ['onboarding.index|onboarding.show|onboarding.edit|applications.*', 'My Merchants', 'onboarding.index'], ['kyc.*', 'KYC Review', 'kyc.index'], ['qr.*', 'QR Issuance', 'qr.index']]],
+            ['Field', [['visits.*', 'Visit Schedule', 'visits.index'], ['terminals.*', 'Terminal Requests', 'terminals.index']]],
+            ['Account', [['targets.*', 'Targets & Commission', 'targets.index'], ['support.*', 'Support', 'support.index']]],
         ],
         'customer' => [
             [null, [['dashboard', 'Home', 'dashboard']]],
@@ -48,8 +54,10 @@
     $returned = in_array($role, ['admin', 'staff']) ? \App\Models\Merchant::where('status', 'returned')->where('onboarded_by', $user->id)->count() : 0;
     $todo = in_array($role, ['admin', 'accounts']) ? ['settlements.index' => \App\Models\Settlement::where('status', 'pending')->count(), 'refunds.index' => \App\Models\Refund::where('status', 'requested')->count(), 'disputes.index' => \App\Models\Dispute::where('status', 'open')->count()] : [];
 
-    $roleLabel = ['admin' => 'Administrator', 'staff' => 'Operations', 'manager' => 'Onboarding', 'officer' => 'Acquiring', 'accounts' => 'Accounts', 'merchant' => 'Owner', 'customer' => 'Customer'][$role];
+    $roleLabel = ['admin' => 'Administrator', 'staff' => 'Operations', 'manager' => 'Onboarding', 'risk' => 'Risk', 'accounts' => 'Accounts', 'merchant' => 'Owner', 'customer' => 'Customer', 'officer' => 'Acquiring officer'][$role];
     $initials = \Illuminate\Support\Str::of($user->name)->explode(' ')->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+    $officerProfile = $role === 'officer' ? \App\Models\OfficerProfile::for($user) : null;
+
     // Merchant portal: the shop, its outlets, and which outlet the top-bar picker is set to.
     $shop = $role === 'merchant' ? $user->merchant : null;
     $outletList = $shop ? $shop->outlets()->where('status', 'active')->orderBy('name')->get() : collect();
@@ -57,7 +65,7 @@
     if ($shop) {
         $initials = \Illuminate\Support\Str::of($shop->business_name)->explode(' ')->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
     }
-    $system = ! in_array($role, ['merchant', 'customer'], true) ? \App\Support\SystemStatus::summary() : null;
+    $system = ! in_array($role, ['merchant', 'customer', 'officer'], true) ? \App\Support\SystemStatus::summary() : null;
 @endphp
 <!doctype html>
 <html lang="en">
@@ -73,12 +81,12 @@
 <div class="shell">
     <aside class="side">
         <div class="brand"><div class="mark"><i></i></div><b>BanglaQR</b></div>
-        @if (in_array($role, ['customer', 'merchant'])) <small class="portal">{{ $role === 'customer' ? 'Customer Portal' : 'Merchant Portal' }}</small> @endif
+        @if (in_array($role, ['customer', 'merchant', 'officer'])) <small class="portal">{{ ['customer' => 'Customer Portal', 'merchant' => 'Merchant Portal', 'officer' => 'Acquiring Officer'][$role] }}</small> @endif
         <nav class="nav" aria-label="Main">
             @foreach ($sections as [$title, $items])
                 @if ($title) <div class="nav-sec">{{ $title }}</div> @endif
                 @foreach ($items as [$pattern, $label, $route])
-                    <a href="{{ route($role.'.'.$route) }}" class="{{ request()->routeIs($role.'.'.$pattern) ? 'on' : '' }}" @if (request()->routeIs($role.'.'.$pattern)) aria-current="page" @endif>
+                    <a href="{{ route($role.'.'.$route) }}" class="{{ request()->routeIs(...array_map(fn ($p) => $role.'.'.$p, explode('|', $pattern))) ? 'on' : '' }}" @if (request()->routeIs(...array_map(fn ($p) => $role.'.'.$p, explode('|', $pattern)))) aria-current="page" @endif>
                         {{ $label }}
                         @if (in_array($route, ['merchants.index', 'applications.index']) && $pending) <span class="n">{{ $pending }}</span> @endif
                         @if (! empty($todo[$route])) <span class="n" title="Waiting for action">{{ $todo[$route] }}</span> @endif
@@ -97,7 +105,7 @@
             @endif
             @if ($rt('search'))
                 <form class="search" method="get" action="{{ route($role.'.search') }}" role="search">
-                    <input type="search" name="q" value="{{ request()->routeIs($role.'.search') ? request('q') : '' }}" placeholder="{{ $role === 'customer' ? 'Search payments or merchants…' : 'Search merchants, QR ID, transaction…' }}" aria-label="Search">
+                    <input type="search" name="q" value="{{ request()->routeIs($role.'.search') ? request('q') : '' }}" placeholder="{{ ['customer' => 'Search payments or merchants…', 'officer' => 'Search application, merchant, NID, phone…'][$role] ?? 'Search merchants, QR ID, transaction…' }}" aria-label="Search">
                 </form>
             @endif
             <span class="sp"></span>
@@ -112,6 +120,7 @@
                     </div>
                 </details>
             @endif
+            @if ($officerProfile) <span class="today">{{ $officerProfile->location() }}</span> @endif
             <span class="today">{{ now()->format('j M Y') }}</span>
             @if ($system)
                 <span class="pill {{ $system['ok'] ? 'ok' : 'warn' }}" @if ($system['issues']) title="{{ implode(' ', $system['issues']) }}" @endif>{{ $system['label'] }}</span>
@@ -119,7 +128,7 @@
             <details class="me">
                 <summary aria-label="Account menu">
                     <span class="avatar">{{ $initials }}</span>
-                    <span><b>{{ $user->name }}</b><small>{{ $role === 'customer' ? ($user->maskedPhone() ?? $roleLabel) : $roleLabel }}</small></span>
+                    <span><b>{{ $user->name }}</b><small>{{ $role === 'customer' ? ($user->maskedPhone() ?? $roleLabel) : ($officerProfile ? 'ID '.$officerProfile->employee_id : $roleLabel) }}</small></span>
                 </summary>
                 <div class="me-menu">
                     <p>{{ $user->email }}</p>

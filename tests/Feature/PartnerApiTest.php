@@ -363,7 +363,7 @@ class PartnerApiTest extends TestCase
 
     public function test_only_admins_manage_api_clients(): void
     {
-        foreach ([User::STAFF, User::MANAGER, User::OFFICER, User::ACCOUNTS, User::MERCHANT] as $role) {
+        foreach ([User::STAFF, User::MANAGER, User::RISK, User::ACCOUNTS, User::MERCHANT] as $role) {
             $this->actingAs($this->makeUser($role))->get('/admin/api-clients')->assertForbidden();
         }
         $this->actingAs($this->makeUser(User::ADMIN))->get('/admin/api-clients')->assertOk();

@@ -11,7 +11,8 @@ calculate MDR, settle merchants to their bank accounts, and let third parties cr
 | Admin | `/admin` | Administrators | Everything staff can do (including onboarding as a maker), plus: set merchant MDR, suspend / reactivate, manage staff accounts, generate settlement batches, post demo payments |
 | Staff | `/staff` | Operations team | Onboard merchants through the dashboard (maker) and track them, review self-registered applications, browse and export transactions, view settlements and raise refunds |
 | Onboarding manager | `/manager` | Onboarding managers | Run the application pipeline: SLA-aware queue, bulk or single assignment to staff reviewers, KYC checklist, request more information from the merchant, approve with an MDR (within a configured range), reject with a reason, or send a dashboard-onboarded application back to its maker, full audit timeline, team workload and approval metrics |
-| Acquirer officer | `/officer` | Acquiring operations | Exception monitoring (failure-rate spikes, high-value payments, 7/14/30-day windows), suspend / reactivate merchants, generate settlement batches and record payouts, transaction search with minimum-amount filter and CSV export |
+| Acquiring officer | `/officer` | Field sales and onboarding | Lodge merchant applications (quick form, full form, CSV bulk upload), collect documents, record field verification, submit to the onboarding manager, issue QR codes and track the stand delivery, schedule visits, request terminals, see targets and commission |
+| Risk officer | `/risk` | Operations and risk | Exception monitoring (failure-rate spikes, high-value payments, 7/14/30-day windows), suspend / reactivate merchants, generate settlement batches, transaction search and CSV export |
 | Accounts manager | `/accounts` | Finance | Approve, hold and pay settlements (with a bank payout file), decide and complete refunds, see what is owed to merchants and payers |
 | API clients (admin) | `/admin/api-clients` | Integrations | Create API keys for third parties, link them to merchants, set permissions, IP allow-list, rate limit and webhook |
 | Merchant | `/merchant` | Merchants (business owners) | Dashboard, QR codes per counter, transactions, settlements, refund requests, outlets and cashiers, reports, profile and KYC status |
@@ -42,7 +43,7 @@ On Windows, enable `pdo_sqlite`, `sqlite3`, `mbstring`, `fileinfo` and `xmlwrite
 installs `bacon/bacon-qr-code`, appends the `BQR_*` settings to `.env`, migrates, seeds and runs the tests.
 
 Demo logins (password `password`): `admin@bangla-qr.test`, `staff@bangla-qr.test`, `manager@bangla-qr.test`,
-`officer@bangla-qr.test`, `accounts@bangla-qr.test`, `merchant@bangla-qr.test` (also `spice@…` approved, `books@…` pending).
+`acquiring@bangla-qr.test` (acquiring officer), `risk@bangla-qr.test`, `accounts@bangla-qr.test`, `merchant@bangla-qr.test` (also `spice@…` approved, `books@…` pending).
 
 ## Onboarding workflow
 
@@ -91,11 +92,11 @@ php artisan db:seed --class=MakerCheckerDemoSeeder
 
 The seeder adds four dashboard-onboarded applications (a draft, a recent submission, one sent back, one past SLA). It needs the staff and manager demo users to exist.
 
-## Acquirer officer panel
+## Risk and operations panel
 
-The officer owns what happens *after* a merchant is live. Role rules are enforced server-side:
+The risk officer owns what happens *after* a merchant is live. Role rules are enforced server-side:
 
-| Action | Admin | Staff | Manager | Officer |
+| Action | Admin | Staff | Manager | Risk officer |
 |---|:-:|:-:|:-:|:-:|
 | Approve / reject self-registered applications directly | yes | yes | via onboarding panel | no |
 | Suspend / reactivate merchants | yes | no | no | yes |
@@ -103,9 +104,9 @@ The officer owns what happens *after* a merchant is live. Role rules are enforce
 | Approve, hold, pay settlements | yes | no | no | no (accounts does) |
 
 Exception thresholds are in `config/bangla_qr.php` under `risk`: `failure_rate_pct` (30), `min_attempts` (5) and `high_value` (BDT 50,000).
-`App\Services\RiskMonitor` computes both reports. Admins create officer accounts under Admin -> Staff.
+`App\Services\RiskMonitor` computes both reports. Admins create risk-officer accounts under Admin -> Users & roles.
 
-### Adding the officer panel to an existing install
+### Adding the risk panel to an existing install
 
 No migration is needed. Copy `overlay/*` over your project, then:
 
@@ -113,14 +114,43 @@ No migration is needed. Copy `overlay/*` over your project, then:
 php artisan db:seed --class=AcquiringDemoSeeder
 ```
 
-This adds `officer@bangla-qr.test` plus a merchant with a failure spike and an 85,000 payment, and a suspended merchant, so the exception screens have something to show.
+This adds `risk@bangla-qr.test` plus a merchant with a failure spike and an 85,000 payment, and a suspended merchant, so the exception screens have something to show.
+
+## Acquiring Officer portal
+
+> **Naming:** earlier versions called the operations and risk role "officer". That role is now **`risk`** (`/risk`, "Risk officer"), and **`officer`** (`/officer`) is the field Acquiring Officer. The migration `2026_01_09_…` converts existing accounts from `officer` to `risk` automatically. Anyone with a bookmark to `/officer` as a risk officer must use `/risk` now.
+
+The portal follows the design mockup: *Acquiring Officer* under the logo, the branch and city and the officer's employee ID in the top bar, and a search over the officer's own applications (name, application number, NID, phone, trade licence).
+
+* **Pipeline**: every application sits in a stage computed from what has been done: **Submitted** (lodged, nothing collected) → **Doc check** (some documents in) → **Field visit** (documents complete, premises not yet verified) → **Ready to submit** → **With manager** → **Approved** → **QR issued** (or **Rejected**). KYC reads *Pending / Incomplete / Verified*, or *Mismatch* when rejected.
+* **Dashboard**: applications this month against last month, approvals and approval rate (approvals decided this month over applications lodged this month, capped at 100%), pending KYC with how many are older than 3 days (`officer.stale_days`), QR codes issued with this week's, and progress against the monthly target. Below: the pipeline, recent applications, a **Quick application** (name, category, owner phone) and *Today's tasks*, built from what actually needs doing: missing documents, today's visits, applications ready to submit, approved merchants waiting for a QR, stands not yet delivered, applications sent back by the manager, and stale applications.
+* **New application**: the full form shared with admin and staff. A quick application only has a phone number, so it starts with a placeholder login (`<phone>@pending.invalid`). It cannot be submitted until the officer adds the owner's real email and a password.
+* **My merchants / KYC review**: the officer's own applications only, filterable by stage and searchable. The application page has the documents checklist, field verification (a clean result also closes any scheduled field-verification visit), visits, QR codes and the timeline. **Submit to manager** is enabled only when the details are complete, every document is collected and the premises are verified. The officer records what was *collected*; the onboarding manager still does the final KYC verification and the approval. A rejected application can be **reopened** as a draft and sent again.
+* **QR issuance**: issue the first QR for an approved merchant, print it or download the SVG, and mark the stand delivered. QR codes remember who issued them.
+* **Visit schedule**: book field verifications, stand deliveries, training and follow-ups; complete them with an outcome.
+* **Terminal requests**: request QR stands, soundboxes or POS terminals for approved merchants. Admin and staff fulfil them under *Terminal requests* (approve, dispatch, deliver, or reject with a reason).
+* **Targets & commission**: monthly target progress and six months of applications, approvals, QR codes and estimated commission (a rate per approval plus a rate per QR). Administrators set the employee ID, branch, target and rates under *Users & roles* → *Officer profile*. Commission figures are estimates; payroll is separate.
+* **Bulk upload**: a CSV (template provided, up to 200 rows) becomes draft applications with generated logins. The generated passwords are shown once on the result page and are not stored where they can be read again.
+
+An officer can only see and change the applications they lodged. They cannot approve or reject anything; that stays with the onboarding manager.
+
+### Updating an existing install
+
+Copy `overlay/*` over your project, then:
+
+```
+php artisan migrate
+php artisan db:seed --class=AcquiringOfficerDemoSeeder
+```
+
+The migration renames the old `officer` role to `risk`. The seeder adds `acquiring@bangla-qr.test` (password `password`) with applications in every stage, a visit booked for today and two terminal requests.
 
 ## Settlements and refunds (accounts manager)
 
 **Settlements**: money out needs a second person.
 
 ```
-Acquirer officer / admin          Accounts manager
+Risk officer / admin             Accounts manager
 Generate batch  ------------->    Approve (not the person who generated it)
                                     |  Hold (reason)  <->  Release (needs approval again)
                                     v
@@ -129,9 +159,9 @@ Generate batch  ------------->    Approve (not the person who generated it)
 
 * Approved batches can be downloaded as a bank payout file (CSV).
 * Approval and payment are refused for a suspended merchant or one with no bank account on file.
-* Staff and officers can see settlements but have no approve or pay routes.
+* Staff and risk officers can see settlements but have no approve or pay routes.
 
-**Refunds**: requested by the merchant (from their transactions) or raised by staff, officers or admins on a merchant's behalf.
+**Refunds**: requested by the merchant (from their transactions) or raised by staff, risk officers or admins on a merchant's behalf.
 
 ```
 Requested -> Approved -> Refunded (payer paid back through the PSP, reference recorded)
@@ -183,7 +213,7 @@ Customers sign up at `/register/customer` (or sign in with `customer@bangla-qr.t
 * **Saved merchants**: save from a receipt, pay again without scanning.
 * **Linked accounts**: wallets (bKash, Nagad, Rocket, Upay) and bank accounts. Only the last four digits are stored. A new account is verified with a one-time code before it can be paid from. Up to 5 accounts; one default.
 * **Limits & security**: monthly and per-payment limits (changing them needs the PIN), a 4 to 6 digit PIN (five wrong tries lock payments for 15 minutes), pause all payments, change password.
-* **Disputes**: report a completed payment within 60 days. Staff, officers, accounts or admins work them in the back office (*Disputes* in the menu): take into review, **uphold and request a refund** (it enters the normal refund workflow, where accounts decides it; the person who raised it cannot approve it), resolve without a refund, or reject. The customer sees the outcome and the refund status.
+* **Disputes**: report a completed payment within 60 days. Staff, risk officers, accounts or admins work them in the back office (*Disputes* in the menu): take into review, **uphold and request a refund** (it enters the normal refund workflow, where accounts decides it; the person who raised it cannot approve it), resolve without a refund, or reject. The customer sees the outcome and the refund status.
 
 **Two things to know before going live.**
 
@@ -210,11 +240,11 @@ The shell follows the design mockup and is shared by every panel (each role only
 * **Sidebar**: grouped as Payments (Transactions, QR codes, Settlements, Refunds), Merchants (All merchants, Onboarding) and System (Reports, Users & roles, API clients, Audit log).
 * **Top bar**: global search (merchants, QR IDs like `BQR-0012841`, transaction references), today's date, a **system status** pill and the user menu with sign-out. The pill is real: it turns amber ("Needs attention") when queued jobs have been waiting over 10 minutes, queue jobs failed in the last hour, or partner webhooks failed in the last hour. Hover it for the reason.
 * **Dashboard** (admin and staff): five KPIs for the chosen period (7, 14 or 30 days) with change against the previous period, a daily volume chart, a preview of the latest static QR with Download and Print, recent transactions, and alerts that link to the thing that needs attention. *Export* downloads the period's transactions as CSV; *Generate QR* issues a QR for an approved merchant.
-* **QR codes**: every QR across all merchants (portal, dashboard and partner API), searchable by `BQR-` ID, merchant, label or reference; detail page with SVG download and print. Admin and staff can issue; admin and officer can disable.
+* **QR codes**: every QR across all merchants (portal, dashboard and partner API), searchable by `BQR-` ID, merchant, label or reference; detail page with SVG download and print. Admin and staff can issue; admin and risk officer can disable.
 * **Reports** (admin): volume, success rate, average payment, MDR, refunds and payouts for any date range, with breakdowns by channel, top merchants and day, and a per-merchant CSV.
 * **Audit log** (admin): who changed what. Merchant decisions and MDR changes, settlement generation, approval, hold and payout, refund requests and decisions, API client creation, key rotation and revocation, user creation and (de)activation, QR disablement, and sign-ins and failures. It is recorded by model observers, so it catches every path, never stores secrets (a rotated API key is logged as "rotated"), and can't block the action it records.
 
-Not built: the mockup also shows **Terminals** and **Settings**. The system has no terminal model and no editable settings store, so they are left out of the menu rather than linking to empty pages. The "Pending settlement" card shows how many batches await approval where the mockup shows the next run time, because settlements are generated by an officer rather than on a schedule.
+Not built: the mockup also shows **Terminals** and **Settings**. The system does not model terminal devices (only *requests* for them, see the Acquiring Officer portal) and has no editable settings store, so they are left out of the menu rather than linking to empty pages. The "Pending settlement" card shows how many batches await approval where the mockup shows the next run time, because settlements are generated by an officer rather than on a schedule.
 
 ### Updating an existing install
 

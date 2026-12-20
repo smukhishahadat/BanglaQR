@@ -31,8 +31,8 @@ class AppServiceProvider extends ServiceProvider
         Paginator::defaultView('pagination.simple');
         Paginator::defaultSimpleView('pagination.simple');
 
-        // $role (admin | staff | manager | officer | accounts | customer) doubles as the route-name prefix in every panel view.
-        View::composer(['layouts.app', 'backoffice.*', 'admin.*', 'manager.*', 'officer.*', 'accounts.*', 'merchant.*', 'customer.*'], function ($view) {
+        // $role (admin | staff | manager | risk | accounts | merchant | customer | officer) doubles as the route-name prefix in every panel view.
+        View::composer(['layouts.app', 'backoffice.*', 'admin.*', 'manager.*', 'risk.*', 'accounts.*', 'merchant.*', 'customer.*', 'officer.*'], function ($view) {
             $view->with('role', auth()->user()?->role);
         });
 

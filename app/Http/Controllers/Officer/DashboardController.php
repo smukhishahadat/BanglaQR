@@ -2,36 +2,31 @@
 
 namespace App\Http\Controllers\Officer;
 
-use App\Http\Controllers\Controller;
-use App\Models\Merchant;
-use App\Models\Settlement;
-use App\Models\Transaction;
-use App\Services\RiskMonitor;
+use App\Models\OfficerProfile;
+use App\Models\QrCode;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-class DashboardController extends Controller
+class DashboardController extends OfficerController
 {
-    public function index(RiskMonitor $risk): View
+    public function index(Request $request): View
     {
-        $today = now()->startOfDay();
-        $week = Transaction::where('paid_at', '>=', now()->subDays(6)->startOfDay());
-        $attempts = (clone $week)->count();
-        $failed = (clone $week)->where('status', Transaction::FAILED)->count();
-        $pendingPayouts = Settlement::where('status', Settlement::PENDING);
+        $user = $request->user();
+        $desk = $this->desk();
+
+        $now = $desk->monthStats($user, now());
+        $last = $desk->monthStats($user, now()->subMonthNoOverflow());
+        $kyc = $desk->pendingKyc($user);
 
         return view('officer.dashboard', [
-            'stats' => [
-                'today' => (float) Transaction::successful()->where('paid_at', '>=', $today)->sum('amount'),
-                'count' => Transaction::successful()->where('paid_at', '>=', $today)->count(),
-                'failRate' => $attempts ? round($failed / $attempts * 100, 1) : 0.0,
-                'unsettled' => (float) Transaction::successful()->whereNull('settlement_id')->sum('net_amount'),
-                'payoutCount' => (clone $pendingPayouts)->count(),
-                'payoutNet' => (float) (clone $pendingPayouts)->sum('net_amount'),
-                'suspended' => Merchant::where('status', Merchant::SUSPENDED)->count(),
-            ],
-            'flagged' => $risk->failureRates(7),
-            'highValue' => $risk->highValue(7),
-            'payouts' => Settlement::with('merchant')->where('status', Settlement::PENDING)->oldest()->take(5)->get(),
+            'profile' => OfficerProfile::for($user),
+            'now' => $now,
+            'diff' => $now['applications'] - $last['applications'],
+            'kyc' => $kyc,
+            'weekQr' => QrCode::where('issued_by', $user->id)->where('created_at', '>=', now()->startOfWeek(\Illuminate\Support\Carbon::SATURDAY))->count(),
+            'stages' => $desk->stageCounts($user),
+            'applications' => $desk->merchants($user)->latest('updated_at')->take(5)->get(),
+            'tasks' => $desk->tasks($user)->take(8),
         ]);
     }
 }

@@ -16,7 +16,8 @@ class User extends Authenticatable
     public const ADMIN = 'admin';
     public const STAFF = 'staff';
     public const MANAGER = 'manager';
-    public const OFFICER = 'officer';
+    public const OFFICER = 'officer';      // field Acquiring Officer: applications, KYC, QR issuance, visits
+    public const RISK = 'risk';            // risk and operations: exceptions, suspensions, settlement batches
     public const ACCOUNTS = 'accounts';
     public const MERCHANT = 'merchant';    // owner of a merchant: the merchant portal
     public const CUSTOMER = 'customer';    // someone who pays: the customer portal
@@ -42,6 +43,11 @@ class User extends Authenticatable
     public function assignedMerchants(): HasMany
     {
         return $this->hasMany(Merchant::class, 'assigned_to');
+    }
+
+    public function officerProfile(): HasOne
+    {
+        return $this->hasOne(OfficerProfile::class);
     }
 
     public function profile(): HasOne
@@ -78,7 +84,7 @@ class User extends Authenticatable
     }
 
     /** Roles an administrator can create from the Team screen. */
-    public const TEAM_ROLES = [self::STAFF, self::MANAGER, self::OFFICER, self::ACCOUNTS];
+    public const TEAM_ROLES = [self::STAFF, self::MANAGER, self::OFFICER, self::RISK, self::ACCOUNTS];
 
     /** Route name of this user's panel landing page (admin.dashboard, customer.dashboard, merchant.dashboard ...). */
     public function homeRoute(): string

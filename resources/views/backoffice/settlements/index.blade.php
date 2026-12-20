@@ -7,9 +7,9 @@
     @if ($finance) <a class="btn ghost" href="{{ route($role.'.settlements.export') }}">Download payout file</a> @endif
 </div>
 
-<p class="steps"><span class="on">1 Officer generates</span> › <b>2 Accounts approves</b> › <b>3 Accounts pays</b> · a batch can be held at any point before payment</p>
+<p class="steps"><span class="on">1 Risk officer generates</span> › <b>2 Accounts approves</b> › <b>3 Accounts pays</b> · a batch can be held at any point before payment</p>
 
-@if (in_array($role, ['admin', 'officer']))
+@if (in_array($role, ['admin', 'risk']))
 <div class="card">
     <h2>Generate settlement batches</h2>
     <form method="post" action="{{ route($role.'.settlements.generate') }}" class="filters">
