@@ -6,7 +6,7 @@
     // [section title|null, [[route pattern, label, route name], ...]]
     $sections = match ($role) {
         'admin' => [
-            [null, [['dashboard', 'Dashboard', 'dashboard']]],
+            [null, [['dashboard', 'Dashboard', 'dashboard'], ['analytics.*', 'Analytics', 'analytics.index']]],
             ['Payments', [['transactions.*', 'Transactions', 'transactions.index'], ['qr.*', 'QR codes', 'qr.index'], ['settlements.*', 'Settlements', 'settlements.index'], ['refunds.*', 'Refunds', 'refunds.index'], ['disputes.*', 'Disputes', 'disputes.index']]],
             ['Merchants', [['merchants.*', 'All merchants', 'merchants.index'], ['onboarding.*', 'Onboarding', 'onboarding.index'], ['terminals.*', 'Terminal requests', 'terminals.index']]],
             ['System', [['reports.*', 'Reports', 'reports.index'], ['staff.*', 'Users & roles', 'staff.index'], ['api-clients.*', 'API clients', 'api-clients.index'], ['audit.*', 'Audit log', 'audit.index']]],
